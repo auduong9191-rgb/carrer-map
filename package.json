@@ -7,7 +7,8 @@
   "scripts": {
     "research": "node scripts/research-listen.mjs",
     "plan": "node scripts/weekly-plan.mjs",
-    "publish": "node scripts/daily-publish.mjs"
+    "publish": "node scripts/daily-publish.mjs",
+    "report": "node scripts/weekly-report.mjs"
   },
   "engines": {
     "node": ">=20"
