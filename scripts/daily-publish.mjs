@@ -21,6 +21,7 @@ import {
   notionUpdatePage,
   notionSelectProp,
   notionUrlProp,
+  notionRichTextProp,
   getTitleText,
   getRichText,
   getSelectName,
@@ -79,6 +80,7 @@ async function main() {
   await notionUpdatePage(row.pageId, {
     "Trạng thái": notionSelectProp("Đã đăng"),
     "Link bài đăng": notionUrlProp(post.permalink),
+    "FB Post ID": notionRichTextProp(post.id),
   });
 
   console.log("Hoàn tất.");

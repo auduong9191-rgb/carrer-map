@@ -36,6 +36,33 @@ export async function notionQueryDataSource(dataSourceId, body) {
   return expectOk(res, `Notion query data source ${dataSourceId}`);
 }
 
+// Giống notionQueryDataSource nhưng tự động lặp qua hết các trang (Notion trả tối đa 100 dòng/lần).
+// Dùng khi số dòng có thể vượt 100 theo thời gian (ví dụ: toàn bộ bài đã đăng trong 90 ngày).
+export async function notionQueryAllPages(dataSourceId, body, { maxPages = 20 } = {}) {
+  let allResults = [];
+  let cursor = undefined;
+  for (let i = 0; i < maxPages; i++) {
+    const data = await notionQueryDataSource(dataSourceId, {
+      ...body,
+      ...(cursor ? { start_cursor: cursor } : {}),
+    });
+    allResults = allResults.concat(data.results || []);
+    if (!data.has_more) return allResults;
+    cursor = data.next_cursor;
+  }
+  console.warn(`   (notionQueryAllPages dừng ở ${maxPages} trang / ${allResults.length} dòng — có thể còn dữ liệu chưa đọc hết, tăng maxPages nếu cần.)`);
+  return allResults;
+}
+
+// "Chất liệu nguồn" trong Kế hoạch tuần được weekly-plan ghi kèm hậu tố "[ids:id1,id2,id3]" —
+// hàm này tách các page id của chất liệu đã dùng cho 1 bài đăng ra để đối chiếu ngược lại ngân hàng
+// sự thật (dùng khi tính điểm hiệu quả cho từng chất liệu).
+export function parseFactIdsFromSourceField(text) {
+  const match = String(text || "").match(/\[ids:([^\]]*)\]/);
+  if (!match) return [];
+  return match[1].split(",").map((s) => s.trim()).filter(Boolean);
+}
+
 export async function notionCreatePage({ parentDataSourceId, properties, icon }) {
   const res = await fetch(`https://api.notion.com/v1/pages`, {
     method: "POST",
@@ -47,6 +74,45 @@ export async function notionCreatePage({ parentDataSourceId, properties, icon })
     }),
   });
   return expectOk(res, "Notion create page");
+}
+
+// Tạo 1 trang Notion thường (không phải dòng trong database), dùng "children" dạng block thô của
+// Notion API — API gốc của Notion KHÔNG nhận markdown trực tiếp, phải viết đúng type từng block.
+// `blocks` là mảng mô tả đơn giản, hỗ trợ các type: heading_2, paragraph, bulleted_list_item,
+// callout, divider. Hàm này tự chuyển sang đúng format Notion cần.
+export async function notionCreatePageWithBlocks({ parentPageId, title, blocks }) {
+  const children = blocks.map((b) => toNotionBlock(b));
+  const res = await fetch(`https://api.notion.com/v1/pages`, {
+    method: "POST",
+    headers: notionHeaders(),
+    body: JSON.stringify({
+      parent: { type: "page_id", page_id: parentPageId },
+      properties: { title: notionTitleProp(title) },
+      children,
+    }),
+  });
+  return expectOk(res, "Notion create page (blocks)");
+}
+
+function toNotionBlock(b) {
+  const richText = (text) => [{ type: "text", text: { content: String(text || "").slice(0, 1900) } }];
+  switch (b.type) {
+    case "divider":
+      return { object: "block", type: "divider", divider: {} };
+    case "heading_2":
+      return { object: "block", type: "heading_2", heading_2: { rich_text: richText(b.text) } };
+    case "callout":
+      return {
+        object: "block",
+        type: "callout",
+        callout: { rich_text: richText(b.text), icon: { type: "emoji", emoji: b.icon || "⚠️" } },
+      };
+    case "bulleted_list_item":
+      return { object: "block", type: "bulleted_list_item", bulleted_list_item: { rich_text: richText(b.text) } };
+    case "paragraph":
+    default:
+      return { object: "block", type: "paragraph", paragraph: { rich_text: richText(b.text) } };
+  }
 }
 
 export async function notionUpdatePage(pageId, properties) {
@@ -268,6 +334,43 @@ async function resolvePermalink(id) {
   return { id, permalink: permalink || `https://www.facebook.com/${id}` };
 }
 
+// Lấy số liệu hiệu quả của 1 bài đăng: reach (post_impressions), lượt click vào link (proxy gần
+// nhất với "chuyển đổi" mà không cần đụng vào landing page), và tương tác thật (reactions/comments/
+// shares). Mỗi phần đều bọc try/catch riêng — 1 phần lỗi (ví dụ post đã bị xoá, hoặc metric đổi tên)
+// không làm hỏng cả báo cáo, chỉ trả về 0/null cho đúng phần đó.
+export async function fbGetPostMetrics(postId) {
+  const token = requireEnv("FB_PAGE_ACCESS_TOKEN");
+  const metrics = { reach: 0, linkClicks: 0, reactions: 0, comments: 0, shares: 0 };
+
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${FB_API_VERSION}/${postId}?fields=reactions.summary(true),comments.summary(true),shares&access_token=${token}`
+    );
+    const data = await expectOk(res, `Facebook Graph API (thông tin bài ${postId})`);
+    metrics.reactions = data?.reactions?.summary?.total_count || 0;
+    metrics.comments = data?.comments?.summary?.total_count || 0;
+    metrics.shares = data?.shares?.count || 0;
+  } catch (err) {
+    console.warn(`   (không lấy được reactions/comments/shares của ${postId}: ${err.message})`);
+  }
+
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${FB_API_VERSION}/${postId}/insights?metric=post_impressions,post_clicks&access_token=${token}`
+    );
+    const data = await expectOk(res, `Facebook Graph API insights (${postId})`);
+    for (const row of data?.data || []) {
+      const value = row?.values?.[0]?.value;
+      if (row.name === "post_impressions") metrics.reach = value || 0;
+      if (row.name === "post_clicks") metrics.linkClicks = value || 0;
+    }
+  } catch (err) {
+    console.warn(`   (không lấy được insights của ${postId}, có thể do quyền hoặc metric đã đổi tên: ${err.message})`);
+  }
+
+  return metrics;
+}
+
 // Lấy các bình luận gần đây trên Page (từ các bài đăng gần nhất) để làm chất liệu CSKH.
 export async function fbGetRecentComments({ maxPosts = 10, maxCommentsPerPost = 20 } = {}) {
   const pageId = requireEnv("FB_PAGE_ID");
@@ -309,4 +412,3 @@ export function nowVietnam() {
 export function isoDateVietnam(d) {
   return d.toISOString().slice(0, 10);
 }
-

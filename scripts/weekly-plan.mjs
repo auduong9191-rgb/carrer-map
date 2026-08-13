@@ -158,14 +158,26 @@ async function loadFactPools() {
       chatLieuThat: getRichText(props["Chất liệu thật dùng"]),
       loai: getSelectName(props["Loại chất liệu"]),
       soLanDaDung: getNumber(props["Số lần đã dùng"]),
+      diemHieuQua: getNumber(props["Điểm hiệu quả (click TB)"]), // do weekly-report ghi ngược lại, 0 nếu chưa có dữ liệu
     };
     allByPageId.set(fact.pageId, fact);
     if (byCategory[fact.loai]) byCategory[fact.loai].push(fact);
   }
 
-  // Ưu tiên chất liệu ít dùng nhất trước (round-robin sẽ đi từ đầu mảng).
+  // Ưu tiên chất liệu ít dùng nhất, NHƯNG chất liệu đang chứng minh hiệu quả tốt (điểm hiệu quả cao,
+  // do weekly-report tính từ số liệu Facebook thật) được "trừ bớt" số lần đã dùng một cách tương đối
+  // — để nó được xoay vòng sớm/nhiều hơn so với chất liệu cùng mức độ dùng nhưng chưa chứng minh được
+  // hiệu quả. Chất liệu chưa có dữ liệu (diemHieuQua = 0, ví dụ vừa thêm) không bị thiệt, vẫn xếp
+  // theo đúng số lần đã dùng như bình thường.
+  const REWEIGHT_FACTOR = 3; // chất liệu hiệu quả nhất trong nhóm được coi như "trẻ" hơn tối đa ~3 lần dùng
   for (const key of Object.keys(byCategory)) {
-    byCategory[key].sort((a, b) => a.soLanDaDung - b.soLanDaDung);
+    const pool = byCategory[key];
+    const maxDiemHieuQua = Math.max(0, ...pool.map((f) => f.diemHieuQua || 0));
+    for (const f of pool) {
+      const relativeScore = maxDiemHieuQua > 0 ? (f.diemHieuQua || 0) / maxDiemHieuQua : 0;
+      f._sortKey = f.soLanDaDung - relativeScore * REWEIGHT_FACTOR;
+    }
+    pool.sort((a, b) => a._sortKey - b._sortKey);
   }
 
   return {
@@ -186,6 +198,11 @@ function pickFromPool(pool, usedFactPageIds) {
   return fact;
 }
 
+function performanceNote(fact) {
+  if (!fact || !fact.diemHieuQua || fact.diemHieuQua <= 0) return "";
+  return `Ghi chú hiệu quả: chất liệu này đã ghi nhận trung bình ${fact.diemHieuQua.toFixed(1)} lượt click vào link/bài trong các bài trước — cân nhắc khai thác tiếp góc độ đã chứng minh hiệu quả này, có thể xoay sang 1 khía cạnh/ví dụ khác để không lặp lại y nguyên bài cũ.`;
+}
+
 async function draftSlotContent(slot, styleGuide) {
   const isClip = slot.loai === "Clip";
   const prompt = `Bạn đang viết 1 bài đăng Facebook cho trang công ty Tiara Edu. Bắt buộc viết đúng văn phong dưới đây, đúng cấu trúc, không viết theo giọng "AI/copywriter" thông thường.
@@ -200,11 +217,12 @@ ${styleGuide}
 Chủ đề: ${slot.thucTrangFact.title}
 Sự thật/số liệu: ${slot.thucTrangFact.suThat}
 Góc nhìn mới: ${slot.thucTrangFact.gocNhinMoi}
+${performanceNote(slot.thucTrangFact)}
 
 2) Nhánh thân bài (${slot.branchLabel}):
 ${
   slot.branchFact
-    ? `Chủ đề: ${slot.branchFact.title}\nNgộ nhận: ${slot.branchFact.ngoNhan}\nSự thật/quan điểm: ${slot.branchFact.suThat}\nGóc nhìn mới: ${slot.branchFact.gocNhinMoi}`
+    ? `Chủ đề: ${slot.branchFact.title}\nNgộ nhận: ${slot.branchFact.ngoNhan}\nSự thật/quan điểm: ${slot.branchFact.suThat}\nGóc nhìn mới: ${slot.branchFact.gocNhinMoi}\n${performanceNote(slot.branchFact)}`
     : "(không có chất liệu nhánh cụ thể — tự phát triển thêm từ chất liệu thực trạng ở trên theo đúng hướng " + slot.branchLabel + ")"
 }
 
