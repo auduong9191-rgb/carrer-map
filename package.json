@@ -1,0 +1,15 @@
+{
+  "name": "tiara-edu-auto-content",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bộ máy tự động cho Tiara Edu: tìm chất liệu mới, lên kế hoạch nội dung tuần vào Notion để duyệt, và đăng bài/clip lên Facebook Page đúng lịch.",
+  "scripts": {
+    "research": "node scripts/research-listen.mjs",
+    "plan": "node scripts/weekly-plan.mjs",
+    "publish": "node scripts/daily-publish.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
