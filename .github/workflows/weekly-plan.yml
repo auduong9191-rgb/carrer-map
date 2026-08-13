@@ -1,0 +1,26 @@
+name: Weekly plan (lên kế hoạch nội dung cả tuần)
+
+on:
+  schedule:
+    # 13:00 UTC Chủ nhật = 20:00 giờ Việt Nam Chủ nhật. Đủ thời gian để Âu Dương duyệt
+    # trước khi các bài đầu tiên của tuần mới cần đăng (07:00 sáng Thứ 2).
+    - cron: "0 13 * * 0"
+  workflow_dispatch: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Lên kế hoạch nội dung cả tuần vào Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node scripts/weekly-plan.mjs
