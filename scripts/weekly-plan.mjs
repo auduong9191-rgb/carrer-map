@@ -1,0 +1,271 @@
+// Agent 2/3: WEEKLY-PLAN (chạy 1 lần/tuần, khuyên nên đặt tối Chủ nhật hoặc sáng sớm Thứ 2)
+//
+// Việc này làm:
+// 1. Lấy chất liệu từ ngân hàng sự thật trong Notion, ưu tiên chất liệu ít dùng nhất.
+// 2. Ghép thành 35 slot cho cả tuần (5 bài/ngày x 7 ngày = 3 bài viết + 2 clip/ngày),
+//    mỗi bài LUÔN mở đầu bằng 1 chất liệu "Thực trạng xã hội", rồi rẽ nhánh luân phiên
+//    "Triết lý/Tư duy" hoặc "Quan điểm thật", thỉnh thoảng chèn thêm 1 chất liệu "Cá nhân"
+//    làm dẫn chứng phụ (khoảng 1/5 số bài, đúng tinh thần "không quá 20%").
+// 3. Dùng Gemini viết caption nháp + prompt ảnh/clip cho từng slot, đúng văn phong Tiara Edu.
+// 4. Ghi toàn bộ 35 dòng vào database "Kế hoạch tuần" trên Notion, trạng thái "Chờ duyệt".
+// 5. Tăng "Số lần đã dùng" của các chất liệu đã dùng trong tuần này.
+//
+// QUAN TRỌNG: Script này KHÔNG tạo ảnh/video thật và KHÔNG đăng bài — chỉ ra bản nháp để
+// Âu Dương duyệt trên Notion. Việc tạo media + đăng bài thật sự nằm ở daily-publish.mjs,
+// và chỉ chạy cho dòng nào đã được đổi Trạng thái thành "Đã duyệt".
+
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  optionalEnv,
+  geminiGenerateText,
+  extractJson,
+  notionQueryDataSource,
+  notionCreatePage,
+  notionUpdatePage,
+  notionTitleProp,
+  notionRichTextProp,
+  notionSelectProp,
+  notionNumberProp,
+  notionDateProp,
+  getTitleText,
+  getRichText,
+  getSelectName,
+  getNumber,
+  nowVietnam,
+  isoDateVietnam,
+} from "./lib.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const NOTION_FACTS_DATA_SOURCE_ID = optionalEnv(
+  "NOTION_FACTS_DATA_SOURCE_ID",
+  "3b857548-0c6a-8049-a4ad-000bb01239c3"
+);
+const NOTION_WEEKLY_DATA_SOURCE_ID = optionalEnv(
+  "NOTION_WEEKLY_DATA_SOURCE_ID",
+  "da99a41a-e869-4bdd-b53a-d486bf70c76f"
+);
+
+// Lịch mỗi ngày: giờ đăng + loại bài (3 bài viết + 2 clip/ngày như đã chốt).
+const DAILY_SLOTS = [
+  { time: "07:00", loai: "Bài viết + ảnh" },
+  { time: "11:30", loai: "Bài viết + ảnh" },
+  { time: "17:00", loai: "Clip" },
+  { time: "20:00", loai: "Bài viết + ảnh" },
+  { time: "21:30", loai: "Clip" },
+];
+
+async function main() {
+  console.log("1. Đọc văn phong Tiara Edu...");
+  const styleGuide = await readFile(path.join(__dirname, "writing-style.md"), "utf8");
+
+  console.log("2. Lấy chất liệu từ ngân hàng sự thật trong Notion...");
+  const pools = await loadFactPools();
+  console.log(
+    `   -> Thực trạng xã hội: ${pools.thucTrang.length} | Triết lý/Tư duy: ${pools.trietLy.length} | Quan điểm thật: ${pools.quanDiem.length} | Cá nhân: ${pools.caNhan.length}`
+  );
+  if (pools.thucTrang.length === 0) {
+    console.error("Không có chất liệu 'Thực trạng xã hội' nào — đây là phần bắt buộc mở đầu mọi bài. Dừng lại, cần bổ sung Notion trước.");
+    process.exit(1);
+  }
+
+  const weekStart = getWeekStart(nowVietnam());
+  console.log(`3. Lên kế hoạch cho tuần bắt đầu từ ${isoDateVietnam(weekStart)}...`);
+
+  const usedFactPageIds = new Map(); // pageId -> số lần dùng thêm trong tuần này
+  const slots = [];
+  let globalIndex = 0;
+  for (let day = 0; day < 7; day++) {
+    const date = new Date(weekStart);
+    date.setDate(date.getDate() + day);
+    const dateStr = isoDateVietnam(date);
+
+    for (const slotDef of DAILY_SLOTS) {
+      const thucTrangFact = pickFromPool(pools.thucTrang, usedFactPageIds);
+      const branchPool = globalIndex % 2 === 0 ? pools.trietLy : pools.quanDiem;
+      const branchLabel = globalIndex % 2 === 0 ? "Triết lý/Tư duy" : "Quan điểm thật";
+      const branchFact = branchPool.length > 0 ? pickFromPool(branchPool, usedFactPageIds) : null;
+      const personalFact = globalIndex % 5 === 0 && pools.caNhan.length > 0 ? pickFromPool(pools.caNhan, usedFactPageIds) : null;
+
+      slots.push({
+        dateStr,
+        time: slotDef.time,
+        loai: slotDef.loai,
+        thucTrangFact,
+        branchFact,
+        branchLabel,
+        personalFact,
+      });
+      globalIndex++;
+    }
+  }
+
+  console.log(`4. Viết caption + prompt ảnh/clip cho ${slots.length} bài bằng Gemini (có thể mất vài phút)...`);
+  let done = 0;
+  for (const slot of slots) {
+    const draft = await draftSlotContent(slot, styleGuide);
+    slot.caption = draft.caption;
+    slot.mediaPrompt = draft.mediaPrompt;
+    done++;
+    if (done % 5 === 0) console.log(`   -> Đã viết ${done}/${slots.length} bài...`);
+  }
+
+  console.log("5. Ghi kế hoạch tuần vào Notion...");
+  for (const slot of slots) {
+    await writeSlotToNotion(slot);
+  }
+
+  console.log("6. Cập nhật 'Số lần đã dùng' cho các chất liệu đã dùng trong tuần này...");
+  for (const [pageId, extraUses] of usedFactPageIds.entries()) {
+    const currentCount = pools.allByPageId.get(pageId)?.soLanDaDung ?? 0;
+    await notionUpdatePage(pageId, { "Số lần đã dùng": notionNumberProp(currentCount + extraUses) });
+  }
+
+  console.log(
+    `Hoàn tất. Đã tạo ${slots.length} dòng "Chờ duyệt" trong database Kế hoạch tuần — vào Notion để đọc, sửa, và đổi Trạng thái thành "Đã duyệt" cho từng dòng muốn cho đăng.`
+  );
+}
+
+function getWeekStart(now) {
+  const day = now.getDay(); // 0 = Chủ nhật, 1 = Thứ 2, ...
+  let diff;
+  if (day === 1) diff = 0;
+  else if (day === 0) diff = 1;
+  else diff = 8 - day;
+  const res = new Date(now);
+  res.setDate(res.getDate() + diff);
+  res.setHours(0, 0, 0, 0);
+  return res;
+}
+
+async function loadFactPools() {
+  const data = await notionQueryDataSource(NOTION_FACTS_DATA_SOURCE_ID, { page_size: 100 });
+  const results = data.results || [];
+
+  const allByPageId = new Map();
+  const byCategory = { "Thực trạng xã hội": [], "Triết lý/Tư duy": [], "Quan điểm thật": [], "Cá nhân (dẫn chứng phụ)": [] };
+
+  for (const page of results) {
+    const props = page.properties;
+    const fact = {
+      pageId: page.id,
+      title: getTitleText(props["Chủ đề / Câu chuyện"]),
+      ngoNhan: getRichText(props["Ngộ nhận phổ biến của cha mẹ"]),
+      suThat: getRichText(props["Sự thật / Cơ chế thật"]),
+      gocNhinMoi: getRichText(props["Góc nhìn mới gợi ra"]),
+      chatLieuThat: getRichText(props["Chất liệu thật dùng"]),
+      loai: getSelectName(props["Loại chất liệu"]),
+      soLanDaDung: getNumber(props["Số lần đã dùng"]),
+    };
+    allByPageId.set(fact.pageId, fact);
+    if (byCategory[fact.loai]) byCategory[fact.loai].push(fact);
+  }
+
+  // Ưu tiên chất liệu ít dùng nhất trước (round-robin sẽ đi từ đầu mảng).
+  for (const key of Object.keys(byCategory)) {
+    byCategory[key].sort((a, b) => a.soLanDaDung - b.soLanDaDung);
+  }
+
+  return {
+    thucTrang: byCategory["Thực trạng xã hội"],
+    trietLy: byCategory["Triết lý/Tư duy"],
+    quanDiem: byCategory["Quan điểm thật"],
+    caNhan: byCategory["Cá nhân (dẫn chứng phụ)"],
+    allByPageId,
+  };
+}
+
+// Round-robin đơn giản: mỗi pool có 1 con trỏ riêng gắn trên chính mảng (thuộc tính _cursor).
+function pickFromPool(pool, usedFactPageIds) {
+  if (!pool._cursor) pool._cursor = 0;
+  const fact = pool[pool._cursor % pool.length];
+  pool._cursor++;
+  usedFactPageIds.set(fact.pageId, (usedFactPageIds.get(fact.pageId) || 0) + 1);
+  return fact;
+}
+
+async function draftSlotContent(slot, styleGuide) {
+  const isClip = slot.loai === "Clip";
+  const prompt = `Bạn đang viết 1 bài đăng Facebook cho trang công ty Tiara Edu. Bắt buộc viết đúng văn phong dưới đây, đúng cấu trúc, không viết theo giọng "AI/copywriter" thông thường.
+
+=== VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
+${styleGuide}
+
+=== CHẤT LIỆU CHO BÀI NÀY ===
+Định dạng bài: ${isClip ? "Clip ngắn (kèm 1 caption ngắn hơn bình thường, súc tích, vì nội dung chính nằm ở clip)" : "Bài viết + ảnh minh hoạ (caption đầy đủ 300-500 chữ)"}
+
+1) Thực trạng xã hội (BẮT BUỘC mở đầu):
+Chủ đề: ${slot.thucTrangFact.title}
+Sự thật/số liệu: ${slot.thucTrangFact.suThat}
+Góc nhìn mới: ${slot.thucTrangFact.gocNhinMoi}
+
+2) Nhánh thân bài (${slot.branchLabel}):
+${
+  slot.branchFact
+    ? `Chủ đề: ${slot.branchFact.title}\nNgộ nhận: ${slot.branchFact.ngoNhan}\nSự thật/quan điểm: ${slot.branchFact.suThat}\nGóc nhìn mới: ${slot.branchFact.gocNhinMoi}`
+    : "(không có chất liệu nhánh cụ thể — tự phát triển thêm từ chất liệu thực trạng ở trên theo đúng hướng " + slot.branchLabel + ")"
+}
+
+${
+  slot.personalFact
+    ? `3) Dẫn chứng phụ cá nhân (dùng NGẮN GỌN, tối đa 20% bài):\nChủ đề: ${slot.personalFact.title}\nChất liệu: ${slot.personalFact.chatLieuThat || slot.personalFact.suThat}`
+    : "3) (Không bắt buộc dẫn chứng cá nhân cho bài này — có thể bỏ qua phần này.)"
+}
+
+${
+  isClip
+    ? "Vì đây là bài đăng kèm CLIP, hãy viết caption ngắn hơn (100-200 chữ) nhưng vẫn giữ đúng cấu trúc và nhịp câu, coi như caption bổ sung cho nội dung đã nói trong clip."
+    : ""
+}
+
+Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùng markdown code fence):
+{
+  "caption": "toàn bộ nội dung bài đăng hoàn chỉnh, kể cả CTA và 3-5 hashtag cụ thể ở cuối",
+  "mediaPrompt": "${
+    isClip
+      ? "một đoạn mô tả bằng tiếng Anh (3-5 câu) cho video ngắn dạng vertical 9:16, kể lại đúng thông điệp bài đăng bằng hình ảnh + lời thoại/voice-over gợi ý, phong cách chân thực đời thường, không có chữ trên màn hình, không dùng gương mặt người thật cụ thể"
+      : "một prompt bằng tiếng Anh (1-2 câu) để tạo ảnh minh hoạ AI, phong cách editorial illustration ấm áp đời thường, không có chữ trong ảnh, không có khuôn mặt người thật cụ thể, phù hợp chủ đề cha mẹ - con cái và định hướng nghề nghiệp"
+  }"
+}`;
+
+  const { text } = await geminiGenerateText(prompt);
+  try {
+    const parsed = extractJson(text);
+    return { caption: parsed.caption || "", mediaPrompt: parsed.mediaPrompt || "" };
+  } catch (err) {
+    // Nếu Gemini không trả JSON hợp lệ, vẫn lưu caption thô để Âu Dương tự sửa thay vì làm hỏng cả tuần.
+    console.warn(`   (Không parse được JSON cho slot ${slot.dateStr} ${slot.time}, lưu văn bản thô): ${err.message}`);
+    return { caption: text, mediaPrompt: "" };
+  }
+}
+
+async function writeSlotToNotion(slot) {
+  const sourceFactTitles = [slot.thucTrangFact?.title, slot.branchFact?.title, slot.personalFact?.title]
+    .filter(Boolean)
+    .join(" | ");
+  const sourceFactIds = [slot.thucTrangFact?.pageId, slot.branchFact?.pageId, slot.personalFact?.pageId]
+    .filter(Boolean)
+    .join(",");
+
+  await notionCreatePage({
+    parentDataSourceId: NOTION_WEEKLY_DATA_SOURCE_ID,
+    properties: {
+      "Tiêu đề": notionTitleProp(`${slot.dateStr} ${slot.time} — ${slot.thucTrangFact.title}`),
+      "Ngày đăng": notionDateProp(slot.dateStr),
+      "Giờ đăng": notionSelectProp(slot.time),
+      Loại: notionSelectProp(slot.loai),
+      "Loại chất liệu chính": notionSelectProp(slot.branchLabel),
+      "Chất liệu nguồn": notionRichTextProp(`${sourceFactTitles}\n[ids:${sourceFactIds}]`),
+      "Caption nháp": notionRichTextProp(slot.caption),
+      "Prompt ảnh/clip": notionRichTextProp(slot.mediaPrompt),
+      "Trạng thái": notionSelectProp("Chờ duyệt"),
+    },
+  });
+}
+
+main().catch((err) => {
+  console.error("LỖI:", err.message || err);
+  process.exit(1);
+});

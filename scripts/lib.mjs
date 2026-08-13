@@ -1,0 +1,307 @@
+// Thư viện dùng chung cho cả 3 agent: research-listen, weekly-plan, daily-publish.
+// Không có logic nghiệp vụ ở đây — chỉ có các hàm gọi API thô (Notion / Gemini / Facebook).
+
+export function requireEnv(name) {
+  const v = process.env[name];
+  if (!v) {
+    console.error(`Thiếu biến môi trường bắt buộc: ${name}`);
+    process.exit(1);
+  }
+  return v;
+}
+
+export function optionalEnv(name, fallback) {
+  return process.env[name] || fallback;
+}
+
+// ==================== NOTION ====================
+// Dùng API version mới hỗ trợ multi-source database (data source id dạng collection://...).
+// Nếu Notion đổi format trong tương lai, chỉ cần sửa NOTION_VERSION ở đây.
+export const NOTION_VERSION = "2025-09-03";
+
+export function notionHeaders() {
+  return {
+    Authorization: `Bearer ${requireEnv("NOTION_TOKEN")}`,
+    "Notion-Version": NOTION_VERSION,
+    "Content-Type": "application/json",
+  };
+}
+
+export async function notionQueryDataSource(dataSourceId, body) {
+  const res = await fetch(`https://api.notion.com/v1/data_sources/${dataSourceId}/query`, {
+    method: "POST",
+    headers: notionHeaders(),
+    body: JSON.stringify(body || {}),
+  });
+  return expectOk(res, `Notion query data source ${dataSourceId}`);
+}
+
+export async function notionCreatePage({ parentDataSourceId, properties, icon }) {
+  const res = await fetch(`https://api.notion.com/v1/pages`, {
+    method: "POST",
+    headers: notionHeaders(),
+    body: JSON.stringify({
+      parent: { type: "data_source_id", data_source_id: parentDataSourceId },
+      properties,
+      ...(icon ? { icon } : {}),
+    }),
+  });
+  return expectOk(res, "Notion create page");
+}
+
+export async function notionUpdatePage(pageId, properties) {
+  const res = await fetch(`https://api.notion.com/v1/pages/${pageId}`, {
+    method: "PATCH",
+    headers: notionHeaders(),
+    body: JSON.stringify({ properties }),
+  });
+  return expectOk(res, `Notion update page ${pageId}`);
+}
+
+export function notionTitleProp(text) {
+  return { title: [{ type: "text", text: { content: text } }] };
+}
+export function notionRichTextProp(text) {
+  return { rich_text: [{ type: "text", text: { content: String(text || "").slice(0, 1900) } }] };
+}
+export function notionSelectProp(name) {
+  return name ? { select: { name } } : { select: null };
+}
+export function notionNumberProp(n) {
+  return { number: n };
+}
+export function notionUrlProp(url) {
+  return { url: url || null };
+}
+export function notionDateProp(isoDate) {
+  return { date: isoDate ? { start: isoDate } : null };
+}
+
+export function getTitleText(prop) {
+  return (prop?.title || []).map((t) => t.plain_text).join("") || "";
+}
+export function getRichText(prop) {
+  return (prop?.rich_text || []).map((t) => t.plain_text).join("") || "";
+}
+export function getSelectName(prop) {
+  return prop?.select?.name || "";
+}
+export function getNumber(prop) {
+  return typeof prop?.number === "number" ? prop.number : 0;
+}
+export function getUrl(prop) {
+  return prop?.url || "";
+}
+export function getDateStart(prop) {
+  return prop?.date?.start || "";
+}
+
+// ==================== GEMINI ====================
+export const GEMINI_TEXT_MODEL = optionalEnv("GEMINI_TEXT_MODEL", "gemini-2.5-flash");
+export const GEMINI_IMAGE_MODEL = optionalEnv("GEMINI_IMAGE_MODEL", "imagen-4.0-generate-001");
+export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.0-generate-001");
+
+export async function geminiGenerateText(prompt, { useSearchGrounding = false } = {}) {
+  const apiKey = requireEnv("GEMINI_API_KEY");
+  const body = {
+    contents: [{ parts: [{ text: prompt }] }],
+  };
+  if (useSearchGrounding) {
+    body.tools = [{ google_search: {} }];
+  }
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TEXT_MODEL}:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }
+  );
+  const data = await expectOk(res, "Gemini generateContent");
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
+  if (!text) throw new Error("Gemini không trả về nội dung văn bản. Response: " + JSON.stringify(data).slice(0, 500));
+  const sources = (data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [])
+    .map((c) => c?.web?.uri)
+    .filter(Boolean);
+  return { text, sources };
+}
+
+// Cố gắng trích xuất JSON (mảng hoặc object) từ text trả về của Gemini,
+// kể cả khi model bọc trong ```json ... ``` hoặc có thêm chữ thừa trước/sau.
+export function extractJson(text) {
+  const fencedMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fencedMatch ? fencedMatch[1] : text;
+  const start = candidate.search(/[[{]/);
+  const lastCurly = candidate.lastIndexOf("}");
+  const lastBracket = candidate.lastIndexOf("]");
+  const end = Math.max(lastCurly, lastBracket);
+  if (start === -1 || end === -1) throw new Error("Không tìm thấy JSON trong phản hồi Gemini: " + text.slice(0, 300));
+  const jsonStr = candidate.slice(start, end + 1);
+  return JSON.parse(jsonStr);
+}
+
+export async function geminiGenerateImage(prompt) {
+  const apiKey = requireEnv("GEMINI_API_KEY");
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:predict`,
+    {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } }),
+    }
+  );
+  const data = await expectOk(res, "Gemini Imagen predict");
+  const prediction = data?.predictions?.[0];
+  const base64 = prediction?.bytesBase64Encoded || prediction?.image?.imageBytes || prediction?.imageBytes;
+  if (!base64) {
+    throw new Error(
+      "Không tìm thấy dữ liệu ảnh trong response Imagen — Google có thể đã đổi cấu trúc response, kiểm tra https://ai.google.dev/gemini-api/docs/imagen. Response: " +
+        JSON.stringify(data).slice(0, 500)
+    );
+  }
+  return Buffer.from(base64, "base64");
+}
+
+// Veo chạy dạng long-running operation: gọi predictLongRunning -> poll operation -> tải video.
+// LƯU Ý: đây là phần dễ lỗi thời nhất nếu Google đổi format API Veo — nếu script báo lỗi ở bước
+// này, hãy kiểm tra tài liệu mới nhất tại https://ai.google.dev/gemini-api/docs/video và sửa lại
+// hàm này cho khớp field name mới.
+export async function geminiGenerateVideo(prompt, { pollIntervalMs = 10000, maxWaitMs = 6 * 60 * 1000 } = {}) {
+  const apiKey = requireEnv("GEMINI_API_KEY");
+  const startRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_VIDEO_MODEL}:predictLongRunning`,
+    {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ instances: [{ prompt }], parameters: { aspectRatio: "9:16" } }),
+    }
+  );
+  const startData = await expectOk(startRes, "Gemini Veo predictLongRunning");
+  const opName = startData?.name;
+  if (!opName) throw new Error("Không nhận được operation name từ Veo. Response: " + JSON.stringify(startData).slice(0, 500));
+
+  const deadline = Date.now() + maxWaitMs;
+  let opData = startData;
+  while (!opData?.done) {
+    if (Date.now() > deadline) {
+      throw new Error(`Veo chạy quá lâu (>${Math.round(maxWaitMs / 1000)}s) mà chưa xong, dừng lại. Operation: ${opName}`);
+    }
+    await new Promise((r) => setTimeout(r, pollIntervalMs));
+    const pollRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${opName}?key=${apiKey}`);
+    opData = await expectOk(pollRes, "Gemini Veo poll operation");
+  }
+
+  if (opData.error) {
+    throw new Error("Veo trả về lỗi: " + JSON.stringify(opData.error).slice(0, 500));
+  }
+
+  // Thử nhiều field name khả dĩ vì Google có thể đổi cấu trúc theo thời gian.
+  const response = opData.response || {};
+  const sample =
+    response?.generateVideoResponse?.generatedSamples?.[0]?.video ||
+    response?.predictions?.[0]?.video ||
+    response?.videos?.[0];
+  const videoUri = sample?.uri || sample?.videoUri;
+  const base64 = sample?.bytesBase64Encoded;
+
+  if (base64) {
+    return Buffer.from(base64, "base64");
+  }
+  if (videoUri) {
+    const fileRes = await fetch(videoUri.includes("key=") ? videoUri : `${videoUri}${videoUri.includes("?") ? "&" : "?"}key=${apiKey}`);
+    if (!fileRes.ok) throw new Error(`Tải video Veo thất bại (HTTP ${fileRes.status})`);
+    const arrBuf = await fileRes.arrayBuffer();
+    return Buffer.from(arrBuf);
+  }
+  throw new Error("Không tìm thấy video trong response Veo. Response: " + JSON.stringify(opData).slice(0, 500));
+}
+
+// ==================== FACEBOOK ====================
+export const FB_API_VERSION = optionalEnv("FB_API_VERSION", "v21.0");
+
+export async function fbPostPhoto(caption, imageBuffer) {
+  const pageId = requireEnv("FB_PAGE_ID");
+  const token = requireEnv("FB_PAGE_ACCESS_TOKEN");
+  const form = new FormData();
+  form.append("caption", caption);
+  form.append("access_token", token);
+  form.append("source", new Blob([imageBuffer], { type: "image/png" }), "post.png");
+  const res = await fetch(`https://graph.facebook.com/${FB_API_VERSION}/${pageId}/photos`, {
+    method: "POST",
+    body: form,
+  });
+  const data = await expectOk(res, "Facebook Graph API /photos");
+  return await resolvePermalink(data.post_id || data.id);
+}
+
+export async function fbPostVideo(caption, videoBuffer) {
+  const pageId = requireEnv("FB_PAGE_ID");
+  const token = requireEnv("FB_PAGE_ACCESS_TOKEN");
+  const form = new FormData();
+  form.append("description", caption);
+  form.append("access_token", token);
+  form.append("source", new Blob([videoBuffer], { type: "video/mp4" }), "post.mp4");
+  const res = await fetch(`https://graph-video.facebook.com/${FB_API_VERSION}/${pageId}/videos`, {
+    method: "POST",
+    body: form,
+  });
+  const data = await expectOk(res, "Facebook Graph API /videos");
+  return await resolvePermalink(data.id);
+}
+
+async function resolvePermalink(id) {
+  const token = requireEnv("FB_PAGE_ACCESS_TOKEN");
+  let permalink = null;
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/${FB_API_VERSION}/${id}?fields=permalink_url&access_token=${token}`
+    );
+    const data = await res.json();
+    permalink = data.permalink_url ? `https://www.facebook.com${data.permalink_url}` : null;
+  } catch {
+    // không chặn luồng chính nếu bước lấy permalink lỗi
+  }
+  return { id, permalink: permalink || `https://www.facebook.com/${id}` };
+}
+
+// Lấy các bình luận gần đây trên Page (từ các bài đăng gần nhất) để làm chất liệu CSKH.
+export async function fbGetRecentComments({ maxPosts = 10, maxCommentsPerPost = 20 } = {}) {
+  const pageId = requireEnv("FB_PAGE_ID");
+  const token = requireEnv("FB_PAGE_ACCESS_TOKEN");
+  const postsRes = await fetch(
+    `https://graph.facebook.com/${FB_API_VERSION}/${pageId}/posts?fields=id,created_time&limit=${maxPosts}&access_token=${token}`
+  );
+  const postsData = await expectOk(postsRes, "Facebook Graph API /posts");
+  const allComments = [];
+  for (const post of postsData.data || []) {
+    try {
+      const commentsRes = await fetch(
+        `https://graph.facebook.com/${FB_API_VERSION}/${post.id}/comments?fields=message&limit=${maxCommentsPerPost}&access_token=${token}`
+      );
+      const commentsData = await expectOk(commentsRes, `Facebook Graph API /comments (${post.id})`);
+      for (const c of commentsData.data || []) {
+        if (c.message) allComments.push(c.message);
+      }
+    } catch (err) {
+      console.warn(`   (bỏ qua bình luận của post ${post.id}: ${err.message})`);
+    }
+  }
+  return allComments;
+}
+
+export async function expectOk(res, label) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(`${label} lỗi (HTTP ${res.status}): ${JSON.stringify(data).slice(0, 800)}`);
+  }
+  return data;
+}
+
+// ==================== NGÀY GIỜ (giờ Việt Nam, UTC+7) ====================
+export function nowVietnam() {
+  const now = new Date();
+  return new Date(now.getTime() + 7 * 60 * 60 * 1000);
+}
+export function isoDateVietnam(d) {
+  return d.toISOString().slice(0, 10);
+}
