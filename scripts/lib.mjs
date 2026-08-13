@@ -97,9 +97,13 @@ export function getDateStart(prop) {
 }
 
 // ==================== GEMINI ====================
-export const GEMINI_TEXT_MODEL = optionalEnv("GEMINI_TEXT_MODEL", "gemini-2.5-flash");
-export const GEMINI_IMAGE_MODEL = optionalEnv("GEMINI_IMAGE_MODEL", "imagen-4.0-generate-001");
-export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.0-generate-001");
+// LƯU Ý: Google đổi tên/API model Gemini khá thường xuyên (đã từng xảy ra: gemini-2.5-flash bị
+// ngừng cấp cho user mới, Imagen bị khai tử hẳn giữa năm 2026). Nếu script báo lỗi 404/"no longer
+// available", vào https://ai.google.dev/gemini-api/docs/models xem tên model mới nhất, rồi cập
+// nhật lại giá trị mặc định dưới đây HOẶC set biến môi trường/secret cùng tên đè lên mà không cần sửa code.
+export const GEMINI_TEXT_MODEL = optionalEnv("GEMINI_TEXT_MODEL", "gemini-3.6-flash");
+export const GEMINI_IMAGE_MODEL = optionalEnv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image");
+export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.1-generate-preview");
 
 export async function geminiGenerateText(prompt, { useSearchGrounding = false } = {}) {
   const apiKey = requireEnv("GEMINI_API_KEY");
@@ -140,22 +144,22 @@ export function extractJson(text) {
   return JSON.parse(jsonStr);
 }
 
+// Tạo ảnh qua "Interactions API" (thay cho Imagen cũ dùng endpoint :predict — Imagen đã bị Google
+// khai tử giữa năm 2026). Nếu sau này lỗi ở đây, kiểm tra https://ai.google.dev/gemini-api/docs/image-generation
 export async function geminiGenerateImage(prompt) {
   const apiKey = requireEnv("GEMINI_API_KEY");
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:predict`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ instances: [{ prompt }], parameters: { sampleCount: 1 } }),
-    }
-  );
-  const data = await expectOk(res, "Gemini Imagen predict");
-  const prediction = data?.predictions?.[0];
-  const base64 = prediction?.bytesBase64Encoded || prediction?.image?.imageBytes || prediction?.imageBytes;
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/interactions`, {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: GEMINI_IMAGE_MODEL, input: prompt }),
+  });
+  const data = await expectOk(res, "Gemini Interactions API (tạo ảnh)");
+  const contentBlocks = (data?.steps || []).flatMap((step) => step?.content || []);
+  const imageBlock = contentBlocks.find((c) => c?.type === "image");
+  const base64 = imageBlock?.data || imageBlock?.bytesBase64Encoded;
   if (!base64) {
     throw new Error(
-      "Không tìm thấy dữ liệu ảnh trong response Imagen — Google có thể đã đổi cấu trúc response, kiểm tra https://ai.google.dev/gemini-api/docs/imagen. Response: " +
+      "Không tìm thấy dữ liệu ảnh trong response Interactions API — Google có thể đã đổi cấu trúc response, kiểm tra https://ai.google.dev/gemini-api/docs/image-generation. Response: " +
         JSON.stringify(data).slice(0, 500)
     );
   }
@@ -305,3 +309,4 @@ export function nowVietnam() {
 export function isoDateVietnam(d) {
   return d.toISOString().slice(0, 10);
 }
+
