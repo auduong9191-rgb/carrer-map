@@ -2,7 +2,10 @@
 //
 // Việc này làm:
 // 1. Lấy chất liệu từ ngân hàng sự thật trong Notion, ưu tiên chất liệu ít dùng nhất.
-// 2. Ghép thành 35 slot cho cả tuần (5 bài/ngày x 7 ngày = 3 bài viết + 2 clip/ngày),
+// 2. Ghép thành 35 slot cho cả tuần (5 bài/ngày x 7 ngày = 3 bài viết + 2 clip/ngày) — mặc định
+//    luôn tính từ thứ Hai kế tiếp. Có thể ghi đè bằng biến môi trường/secret PLAN_START_DATE
+//    (dạng YYYY-MM-DD) và PLAN_NUM_DAYS (số ngày, mặc định 7) khi cần chạy tay 1 đợt bổ sung
+//    ngoài lịch bình thường (ví dụ lấp khoảng trống vài ngày còn lại của tuần hiện tại).
 //    mỗi bài LUÔN mở đầu bằng 1 chất liệu "Thực trạng xã hội", rồi rẽ nhánh luân phiên
 //    "Triết lý/Tư duy" hoặc "Quan điểm thật", thỉnh thoảng chèn thêm 1 chất liệu "Cá nhân"
 //    làm dẫn chứng phụ (khoảng 1/5 số bài, đúng tinh thần "không quá 20%").
@@ -60,6 +63,7 @@ const DAILY_SLOTS = [
 async function main() {
   console.log("1. Đọc văn phong Tiara Edu...");
   const styleGuide = await readFile(path.join(__dirname, "writing-style.md"), "utf8");
+  const imageStyleGuide = await readFile(path.join(__dirname, "image-style.md"), "utf8");
 
   console.log("2. Lấy chất liệu từ ngân hàng sự thật trong Notion...");
   const pools = await loadFactPools();
@@ -71,13 +75,21 @@ async function main() {
     process.exit(1);
   }
 
-  const weekStart = getWeekStart(nowVietnam());
-  console.log(`3. Lên kế hoạch cho tuần bắt đầu từ ${isoDateVietnam(weekStart)}...`);
+  // Cho phép ghi đè ngày bắt đầu + số ngày qua biến môi trường (dùng khi cần chạy tay 1 đợt
+  // "bổ sung" ngoài lịch bình thường — ví dụ lấp khoảng trống vài ngày còn lại của tuần hiện tại
+  // trước khi lịch Chủ nhật tự động bắt đầu. Không set thì giữ nguyên hành vi mặc định: luôn nhảy
+  // sang thứ Hai tuần kế tiếp, tạo đủ 7 ngày.
+  const overrideStartDate = optionalEnv("PLAN_START_DATE", "");
+  const numDays = parseInt(optionalEnv("PLAN_NUM_DAYS", "7"), 10) || 7;
+  const weekStart = overrideStartDate ? new Date(`${overrideStartDate}T00:00:00.000Z`) : getWeekStart(nowVietnam());
+  console.log(
+    `3. Lên kế hoạch cho ${numDays} ngày bắt đầu từ ${isoDateVietnam(weekStart)}${overrideStartDate ? " (đợt bổ sung, ngày do bạn chỉ định)" : ""}...`
+  );
 
   const usedFactPageIds = new Map(); // pageId -> số lần dùng thêm trong tuần này
   const slots = [];
   let globalIndex = 0;
-  for (let day = 0; day < 7; day++) {
+  for (let day = 0; day < numDays; day++) {
     const date = new Date(weekStart);
     date.setDate(date.getDate() + day);
     const dateStr = isoDateVietnam(date);
@@ -105,9 +117,10 @@ async function main() {
   console.log(`4. Viết caption + prompt ảnh/clip cho ${slots.length} bài bằng Gemini (có thể mất vài phút)...`);
   let done = 0;
   for (const slot of slots) {
-    const draft = await draftSlotContent(slot, styleGuide);
+    const draft = await draftSlotContent(slot, styleGuide, imageStyleGuide);
     slot.caption = draft.caption;
     slot.mediaPrompt = draft.mediaPrompt;
+    slot.visualStyle = draft.visualStyle;
     done++;
     if (done % 5 === 0) console.log(`   -> Đã viết ${done}/${slots.length} bài...`);
   }
@@ -198,17 +211,33 @@ function pickFromPool(pool, usedFactPageIds) {
   return fact;
 }
 
+// Map giá trị visualStyle (tiếng Anh, do Gemini trả về trong JSON) sang đúng tên option đã tạo
+// trong cột "Kiểu ảnh" trên Notion. Trả về "" (rỗng) cho slot Clip — cột này chỉ áp dụng cho
+// Bài viết + ảnh, không áp dụng cho video.
+function visualStyleLabel(visualStyle) {
+  const map = { quote: "Quote card", infographic: "Infographic", illustration: "Minh hoạ" };
+  return map[visualStyle] || "";
+}
+
 function performanceNote(fact) {
   if (!fact || !fact.diemHieuQua || fact.diemHieuQua <= 0) return "";
   return `Ghi chú hiệu quả: chất liệu này đã ghi nhận trung bình ${fact.diemHieuQua.toFixed(1)} lượt click vào link/bài trong các bài trước — cân nhắc khai thác tiếp góc độ đã chứng minh hiệu quả này, có thể xoay sang 1 khía cạnh/ví dụ khác để không lặp lại y nguyên bài cũ.`;
 }
 
-async function draftSlotContent(slot, styleGuide) {
+async function draftSlotContent(slot, styleGuide, imageStyleGuide) {
   const isClip = slot.loai === "Clip";
   const prompt = `Bạn đang viết 1 bài đăng Facebook cho trang công ty Tiara Edu. Bắt buộc viết đúng văn phong dưới đây, đúng cấu trúc, không viết theo giọng "AI/copywriter" thông thường.
 
 === VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
 ${styleGuide}
+
+${
+  isClip
+    ? ""
+    : `=== PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH (bắt buộc tuân theo khi viết mediaPrompt bên dưới) ===
+${imageStyleGuide}
+`
+}
 
 === CHẤT LIỆU CHO BÀI NÀY ===
 Định dạng bài: ${isClip ? "Clip ngắn (kèm 1 caption ngắn hơn bình thường, súc tích, vì nội dung chính nằm ở clip)" : "Bài viết + ảnh minh hoạ (caption đầy đủ 300-500 chữ)"}
@@ -241,21 +270,27 @@ ${
 Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùng markdown code fence):
 {
   "caption": "toàn bộ nội dung bài đăng hoàn chỉnh, kể cả CTA và 3-5 hashtag cụ thể ở cuối",
-  "mediaPrompt": "${
+  ${
     isClip
-      ? "một đoạn mô tả bằng tiếng Anh (3-5 câu) cho video ngắn dạng vertical 9:16, kể lại đúng thông điệp bài đăng bằng hình ảnh + lời thoại/voice-over gợi ý, phong cách chân thực đời thường, không có chữ trên màn hình, không dùng gương mặt người thật cụ thể"
-      : "một prompt bằng tiếng Anh (1-2 câu) để tạo ảnh minh hoạ AI, phong cách editorial illustration ấm áp đời thường, không có chữ trong ảnh, không có khuôn mặt người thật cụ thể, phù hợp chủ đề cha mẹ - con cái và định hướng nghề nghiệp"
-  }"
+      ? `"mediaPrompt": "một đoạn mô tả bằng tiếng Anh (3-5 câu) cho video ngắn dạng vertical 9:16, kể lại đúng thông điệp bài đăng bằng hình ảnh + lời thoại/voice-over gợi ý, phong cách chân thực đời thường, không có chữ trên màn hình, không dùng gương mặt người thật cụ thể"`
+      : `"visualStyle": "một trong 3 giá trị: quote | infographic | illustration — chọn đúng theo hướng dẫn ở phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH phía trên, dựa vào chất liệu bài này",
+  "importantAnnouncement": true hoặc false (true nếu nội dung mang tính thông báo/con số đặc biệt gây chú ý mạnh, nên dùng nền đỏ burgundy làm điểm nhấn thay vì pastel mặc định),
+  "mediaPrompt": "một prompt HOÀN CHỈNH bằng tiếng Anh (4-8 câu) để tạo ảnh bằng AI, tự viết theo ĐÚNG visualStyle vừa chọn và ĐÚNG mọi quy tắc trong phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH ở trên (màu sắc, 3 tầng chữ nếu là quote/infographic, chữ ký logo nếu có, bố cục). Nếu visualStyle là quote hoặc infographic, PHẢI ghi rõ trong prompt: nguyên văn tiêu đề chính (tiếng Việt, đúng dấu) cần render trên ảnh, nguyên văn tiêu đề phụ (nếu có), và mô tả chữ ký logo nhỏ gọn ở góc dưới. Nếu visualStyle là illustration, không có chữ nào trong ảnh, không có khuôn mặt người thật cụ thể, không có chữ ký."`
+  }
 }`;
 
   const { text } = await geminiGenerateText(prompt);
   try {
     const parsed = extractJson(text);
-    return { caption: parsed.caption || "", mediaPrompt: parsed.mediaPrompt || "" };
+    return {
+      caption: parsed.caption || "",
+      mediaPrompt: parsed.mediaPrompt || "",
+      visualStyle: parsed.visualStyle || (isClip ? "" : "illustration"),
+    };
   } catch (err) {
     // Nếu Gemini không trả JSON hợp lệ, vẫn lưu caption thô để Âu Dương tự sửa thay vì làm hỏng cả tuần.
     console.warn(`   (Không parse được JSON cho slot ${slot.dateStr} ${slot.time}, lưu văn bản thô): ${err.message}`);
-    return { caption: text, mediaPrompt: "" };
+    return { caption: text, mediaPrompt: "", visualStyle: "" };
   }
 }
 
@@ -278,6 +313,7 @@ async function writeSlotToNotion(slot) {
       "Chất liệu nguồn": notionRichTextProp(`${sourceFactTitles}\n[ids:${sourceFactIds}]`),
       "Caption nháp": notionRichTextProp(slot.caption),
       "Prompt ảnh/clip": notionRichTextProp(slot.mediaPrompt),
+      "Kiểu ảnh": notionSelectProp(visualStyleLabel(slot.visualStyle)),
       "Trạng thái": notionSelectProp("Chờ duyệt"),
     },
   });
