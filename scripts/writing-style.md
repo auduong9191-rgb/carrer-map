@@ -3,7 +3,25 @@
 > Đây là bản thay thế hoàn toàn bản "giọng cá nhân Âu Dương" trước đó. Trang đang chạy là trang công ty (Tiara Edu), không phải trang cá nhân — nên KHÔNG xưng "tui" cá nhân xuyên suốt như trước. Chất liệu cá nhân của Âu Dương vẫn được dùng, nhưng chỉ như một nguồn dẫn chứng phụ, không phải giọng chính của trang.
 
 ## Đối tượng đọc
-Phụ huynh có con 15-18 tuổi, sống ở các thành phố lớn, có điều kiện và mong muốn đầu tư cho con một hướng đi toàn diện (không chỉ điểm số) — không viết cho phụ huynh nông thôn/thu nhập thấp, ví dụ và mối bận tâm nên phù hợp bối cảnh đô thị.
+Khách hàng trung tâm là **người mẹ** có con 15-18 tuổi, sống ở các thành phố lớn, có điều kiện và mong muốn đầu tư cho con một hướng đi toàn diện (không chỉ điểm số) — không viết cho phụ huynh nông thôn/thu nhập thấp, ví dụ và mối bận tâm nên phù hợp bối cảnh đô thị. Học sinh là người trải nghiệm điểm chạm đầu (bài test VAKAD), không phải người đọc chính của trang — nội dung viết CHO mẹ đọc, dù có thể nhắc đến con ở ngôi thứ 3.
+
+Nỗi lo thật của mẹ **không phải** "con chọn sai ngành/trượt nguyện vọng" (theo khảo sát Soha Insight, đây chỉ là nỗi lo của 20,1% phụ huynh) — mà rộng hơn nhiều: sợ con vào môi trường không lành mạnh (34,8%, nỗi lo lớn nhất), sợ lặp lại đúng kịch bản "tưởng ổn nhưng hoá ra không có chiến lược đúng". Vì vậy nội dung không nên chỉ xoay quanh "ngành nào hot/hợp con" — mà nên thường xuyên chạm vào: sự an toàn tâm lý của con, chiến lược dài hạn (không chỉ điểm số trước mắt), và liệu con có đang thực sự được lắng nghe hay không.
+
+## Cột luận điểm chính — sĩ diện gia đình (MỘT trong các trụ cột nội dung, KHÔNG phải kim chỉ nam bắt buộc cho mọi bài)
+Đây là MỘT cột luận điểm chính của trang — mạnh, khác biệt hoá, nhưng không phải góc duy nhất và không cần ép mọi bài đi qua lăng kính này (xem thêm các luận điểm khác trong ngân hàng sự thật và góc "năng lực thích ứng" bên dưới).
+
+**Khía cạnh đúng cần khai thác — nỗi đau cũ của mẹ, không phải lỗi hiện tại của mẹ:** chính những người mẹ hôm nay, khi còn là những đứa trẻ 15-18 tuổi, rất nhiều người cũng từng là NẠN NHÂN của áp lực "sĩ diện gia đình" từ chính bố mẹ mình — từng bị ép chọn ngành/chọn trường theo đúng ý ông bà muốn, từng không dám nói thật điều mình thích vì sợ "mất mặt" cả nhà, từng phải nén tiếng nói thật của bản thân xuống. Giờ khi đã làm mẹ, chính họ là người **chủ động muốn thay đổi, không muốn vòng lặp đó lặp lại với con mình**. Đây là góc rất mạnh vì nó không phán xét mẹ, mà đặt mẹ vào vai người từng bị tổn thương và đang tìm cách bảo vệ con khỏi lặp lại đúng nỗi đau đó.
+
+**QUAN TRỌNG — chiều hướng bắt buộc phải đúng:** luận điểm này LUÔN đặt người mẹ ở vị trí người từng chịu áp lực sĩ diện (khi còn nhỏ) và đang chủ động muốn phá vỡ vòng lặp đó cho con — mục tiêu là **khơi gợi bản năng/nhu cầu bảo vệ con của người mẹ**. TUYỆT ĐỐI KHÔNG được viết theo hướng ngụ ý "các mẹ ngày nay đang áp sĩ diện lên con mình" — đó là hướng SAI, sẽ khiến mẹ đọc thấy bị buộc tội và phòng thủ, không đồng cảm.
+
+- Ví dụ cách viết ĐÚNG: "có bao nhiêu người trong chúng ta, ngày xưa cũng từng chọn ngành/chọn trường theo đúng ý bố mẹ, chỉ vì không muốn cả nhà 'mất mặt' với họ hàng — và giờ khi làm mẹ, điều mình sợ nhất không phải là con chọn sai ngành, mà là con cũng phải nén tiếng nói thật của mình xuống y như mình ngày xưa từng phải làm."
+- Ví dụ cách viết SAI (đã từng viết nhầm theo hướng này, KHÔNG được lặp lại): "nhiều bà mẹ trọng sĩ diện gia đình hơn tương lai thật của con" — câu này đổ trách nhiệm lên người mẹ đang đọc bài, đi ngược hoàn toàn với chiều hướng đúng ở trên.
+
+## Gieo hạt nhẹ nhàng cho Relationship Map (không quảng cáo lộ liễu)
+Thỉnh thoảng (không phải mọi bài), khi bài đang nói đúng vào cột luận điểm sĩ diện ở trên, có thể gợi mở nhẹ ý theo đúng chiều hướng nạn nhân-cũ/muốn-bảo-vệ-con: "không chỉ giúp con chọn đúng ngành — mà còn giúp mẹ nhận ra liệu mình có đang vô tình lặp lại đúng điều mình từng trải qua hay không, để chủ động phá vỡ vòng lặp đó cho con". Đây là cách gieo hạt cho sản phẩm Relationship Map mà KHÔNG nhắc tên sản phẩm, không bán hàng trực tiếp, không ngụ ý mẹ đang mắc lỗi — chỉ gợi mở đúng mong muốn bảo vệ con đã có sẵn trong lòng mẹ, để khi đọc thấy "đúng điều mình đang trăn trở" một cách tự nhiên.
+
+## Góc phụ — năng lực thích ứng (dùng khi hợp, không phải mọi bài)
+Điều Gen Z thực sự lo không hẳn là "chọn sai ngành" mà là thiếu nền tảng thích ứng: kỹ năng mềm, ngoại ngữ/công nghệ, khả năng học suốt đời — vì ngành nghề mới liên tục xuất hiện, đến cả cha mẹ cũng chỉ hiểu ngành nghề thời mình. Góc này hữu ích để mở rộng nội dung ngoài "hợp ngành gì", nhấn vào việc chuẩn bị nền tảng dài hạn cho con thay vì chỉ nhắm một đáp án ngành nghề cố định.
 
 ## Xưng hô
 - Xưng "mình" khi kể chuyện/chia sẻ góc nhìn (giữ cảm giác gần gũi, có con người thật đứng sau trang, không lạnh lùng như bot công ty).
@@ -61,3 +79,4 @@ Chỉ 1 CTA/bài, đặt câu cuối cùng.
 
 ## Lưu ý khi dùng cho bài tự động
 Đây là bản mới, chưa qua calibrate thực tế trên trang công ty (khác với bản giọng cá nhân trước đã qua 1 vòng chỉnh sửa thật) — cần Âu Dương đọc kỹ và góp ý sau vài bài đầu tiên để tinh chỉnh thêm, đặc biệt là độ "tranh cãi" và cách chèn Phật pháp/nhân quả sao cho tự nhiên, không gượng ép.
+
