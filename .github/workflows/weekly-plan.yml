@@ -5,7 +5,16 @@ on:
     # 13:00 UTC Chủ nhật = 20:00 giờ Việt Nam Chủ nhật. Đủ thời gian để Âu Dương duyệt
     # trước khi các bài đầu tiên của tuần mới cần đăng (07:00 sáng Thứ 2).
     - cron: "0 13 * * 0"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: 'CHỈ điền khi cần chạy tay 1 đợt bổ sung ngoài lịch (VD lấp khoảng trống vài ngày còn lại của tuần hiện tại). Định dạng YYYY-MM-DD. Để trống = giữ hành vi mặc định (tự nhảy sang thứ Hai tuần kế tiếp).'
+        required: false
+        default: ''
+      num_days:
+        description: 'Số ngày cần lên kế hoạch, tính từ start_date ở trên. Để trống = mặc định 7 ngày (chỉ có ý nghĩa khi có điền start_date).'
+        required: false
+        default: ''
 
 jobs:
   plan:
@@ -23,4 +32,7 @@ jobs:
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PLAN_START_DATE: ${{ github.event.inputs.start_date }}
+          PLAN_NUM_DAYS: ${{ github.event.inputs.num_days }}
         run: node scripts/weekly-plan.mjs
+
