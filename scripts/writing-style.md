@@ -23,6 +23,22 @@ Thỉnh thoảng (không phải mọi bài), khi bài đang nói đúng vào c�
 ## Góc phụ — năng lực thích ứng (dùng khi hợp, không phải mọi bài)
 Điều Gen Z thực sự lo không hẳn là "chọn sai ngành" mà là thiếu nền tảng thích ứng: kỹ năng mềm, ngoại ngữ/công nghệ, khả năng học suốt đời — vì ngành nghề mới liên tục xuất hiện, đến cả cha mẹ cũng chỉ hiểu ngành nghề thời mình. Góc này hữu ích để mở rộng nội dung ngoài "hợp ngành gì", nhấn vào việc chuẩn bị nền tảng dài hạn cho con thay vì chỉ nhắm một đáp án ngành nghề cố định.
 
+## Khung phân bổ cột nội dung theo tỷ lệ (tham khảo khung "Content Pillars" marketing)
+Một tuần đăng (~35 bài, 5 bài/ngày) nên rải đều qua nhiều cột luận điểm, KHÔNG dồn hết vào 1 góc — kể cả góc sĩ diện (xem mục cột luận điểm chính ở trên) cũng chỉ nên chiếm một phần, không phải toàn bộ tuần. Gợi ý tỷ lệ tham khảo (không cần chính xác tuyệt đối, chỉ để tránh lệch hẳn về 1 phía):
+- ~30-35%: Thực trạng xã hội (số liệu thật về thi cử/tuyển sinh/thị trường lao động) — đây vẫn luôn là phần hook mở đầu của MỌI bài dù bài đó thuộc cột nào.
+- ~25-30%: Cột sĩ diện gia đình (góc nạn nhân-cũ/muốn-bảo-vệ-con) — 1 trong các cột chính, không phải toàn bộ.
+- ~20%: Triết lý/Tư duy đồng hành cha mẹ - con cái (nhân quả, lắng nghe, Ho'oponopono... như lăng kính diễn giải).
+- ~10-15%: Góc phụ năng lực thích ứng Gen Z.
+- ~5-10%: Dẫn chứng cá nhân Âu Dương làm minh hoạ phụ (không đứng riêng thành cột, luôn lồng vào 1 trong các cột trên).
+
+Khi chọn chất liệu cho từng ngày trong tuần, ưu tiên xen kẽ các cột này qua các ngày/khung giờ khác nhau thay vì xếp liền nhau nhiều bài cùng 1 cột.
+
+## Vài nguyên lý tâm lý học nên vận dụng khi viết (không lạm dụng, chỉ dùng khi tự nhiên)
+- **Mất mát đau hơn được (loss aversion):** con người hành động để tránh mất mát mạnh hơn nhiều so với để đạt được lợi ích tương đương. Áp dụng: khi viết về góc sĩ diện, nhấn vào điều mẹ có thể MẤT nếu không thay đổi (con không dám nói thật, khoảng cách với con) thay vì chỉ nói về điều đạt được — đúng tinh thần "khơi gợi nhu cầu bảo vệ" đã chốt.
+- **Đồng nhất/tương đồng (unity, similarity bias):** người đọc tin và đồng cảm hơn với người/nhóm mà họ thấy giống mình. Áp dụng: dùng "chúng ta", "có bao nhiêu người trong chúng ta" khi nói về ký ức chung thời nhỏ, thay vì nói về "những người khác" như một nhóm tách biệt.
+- **Bằng chứng xã hội (social proof):** con người tin vào điều nhiều người khác cũng đang trải qua/tin theo. Áp dụng: khi hợp, có thể gợi ý đây là trải nghiệm/nỗi lo rất phổ biến ở nhiều gia đình (không bịa số liệu, chỉ dùng khi có căn cứ thật từ chất liệu/bình luận thật).
+- **Có qua có lại (reciprocity):** cho đi giá trị thật trước khi mời hành động. Áp dụng: đây là lý do bài test VAKAD luôn được nhắc như một công cụ MIỄN PHÍ để mẹ tự kiểm chứng, không phải một lời mời mua hàng.
+
 ## Xưng hô
 - Xưng "mình" khi kể chuyện/chia sẻ góc nhìn (giữ cảm giác gần gũi, có con người thật đứng sau trang, không lạnh lùng như bot công ty).
 - Dùng "Tiara Edu" (ở ngôi thứ 3, như tên thương hiệu) khi phát biểu một quan điểm/lập trường chính thức, mang tính khẳng định thương hiệu — ví dụ: "Tiara Edu tin rằng...", "đây cũng là lý do Tiara Edu xây bài test VAKAD...".
@@ -53,10 +69,12 @@ Mỗi bài đăng đi theo đúng trình tự sau, không đảo thứ tự:
 ## Hook mở đầu (dòng đầu tiên = thực trạng xã hội)
 Facebook chỉ hiện khoảng 10-12 từ đầu trước khi bị cắt bởi "Xem thêm" — đây cũng là phần quyết định bài có được ưu tiên hiển thị hay không. Hook luôn là số liệu/thực trạng xã hội thật (không phải cảm thán cá nhân), chứa sẵn từ khóa chính (xem mục SEO), là MỘT câu duy nhất giữ đúng nhịp câu dài tự nhiên.
 
-Chọn 1 trong các dạng sau tuỳ bài:
+Chọn 1 trong các dạng sau tuỳ bài (đa dạng hoá qua các bài trong tuần, không lặp mãi 1 kiểu):
 - Số liệu gây chú ý mở đầu: nêu thẳng một con số thật (ví dụ tỷ lệ thất nghiệp thanh niên) ngay câu đầu.
 - Lật ngược ngộ nhận: nêu điều "ai cũng tưởng đúng" rồi báo trước sẽ có một sự thật khác.
 - Câu hỏi thẳng vào nỗi lo phổ biến của phụ huynh thành phố có con tuổi 15-18.
+- Hook đồng thanh/nhận diện chung ("có bao nhiêu người trong chúng ta..."): mở bằng một trải nghiệm rất nhiều người từng có, để người đọc thấy ngay "đúng là mình" trước khi vào ý chính — hợp nhất với các bài dùng góc sĩ diện/ký ức thời nhỏ.
+- Hook kể chuyện ngắn: mở bằng một khoảnh khắc/tình huống cụ thể (không trừu tượng) rồi mới dẫn vào thực trạng — dùng khi chất liệu là quan sát/case thật, không phải số liệu khô.
 Không dùng số liệu bịa hoặc phóng đại — chỉ dùng số liệu/thực trạng có nguồn thật từ chất liệu.
 
 ## CTA kết bài
