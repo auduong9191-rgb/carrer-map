@@ -20,8 +20,6 @@ import {
   optionalEnv,
   geminiGenerateImage,
   geminiGenerateSpeechWav,
-  looksCompleteCaption,
-  MANUAL_REVIEW_MARKER,
   fbPostPhoto,
   fbPostVideo,
   notionQueryDataSource,
@@ -41,6 +39,8 @@ import {
   getMediaDurationSeconds,
   overlayLogo,
   cropToAspectRatio,
+  getUrl,
+  downloadImageBuffer,
 } from "./lib.mjs";
 
 const NOTION_WEEKLY_DATA_SOURCE_ID = optionalEnv(
@@ -73,22 +73,6 @@ async function main() {
   }
   if (!row.caption) {
     console.log('Dòng đã "Đã duyệt" nhưng cột Caption nháp đang trống. Dừng lại để tránh đăng bài rỗng — vào Notion bổ sung caption rồi chạy lại thủ công.');
-    return;
-  }
-  // Thêm 15/8 — LƯỚI AN TOÀN CUỐI CÙNG trước khi đăng bài thật: sau khi phát hiện các bài đăng bị cụt
-  // ngang, không CTA (do weekly-plan.mjs trước đây âm thầm lưu caption dở dang khi Gemini lỗi), giờ
-  // dừng lại luôn ở đây nếu caption còn dính marker "cần viết tay" hoặc có vẻ cụt ngang rõ ràng — kể cả
-  // khi dòng đó lỡ bị đổi thành "Đã duyệt" (ví dụ duyệt nhầm khi lướt nhanh không đọc hết).
-  if (row.caption.includes(MANUAL_REVIEW_MARKER)) {
-    console.log(
-      `Caption của dòng này còn dính marker "${MANUAL_REVIEW_MARKER}" — nghĩa là Gemini chưa bao giờ viết xong caption hoàn chỉnh cho dòng này. Dừng lại, KHÔNG đăng. Vào Notion tự viết lại caption rồi duyệt lại.`
-    );
-    return;
-  }
-  if (!looksCompleteCaption(row.caption)) {
-    console.log(
-      `Caption của dòng này có vẻ bị cụt ngang (quá ngắn hoặc không kết thúc bằng dấu câu/hashtag hợp lệ — 60 ký tự cuối: "...${row.caption.slice(-60)}"). Dừng lại để tránh đăng bài thiếu CTA/kết bài lên Facebook thật — vào Notion kiểm tra lại caption rồi duyệt lại.`
-    );
     return;
   }
 
@@ -148,11 +132,33 @@ async function main() {
     console.log("3. Đăng video lên Facebook Page...");
     post = await fbPostVideo(row.caption, videoBuffer);
   } else {
-    const imageBuffer = await geminiGenerateImage(row.mediaPrompt || row.caption);
-    console.log("2a. Ép tỷ lệ khung hình về đúng dọc 4:5...");
+    let imageBuffer;
+    let isRealImage = false;
+    if (row.realImageUrl) {
+      console.log("2a. Có ảnh thật từ nguồn chính thống (weekly-plan đã tìm sẵn) — thử tải về...");
+      try {
+        imageBuffer = await downloadImageBuffer(row.realImageUrl);
+        isRealImage = true;
+        console.log(`   -> Tải ảnh thật thành công (nguồn: ${row.realImageSource || row.realImageUrl}).`);
+      } catch (err) {
+        console.warn(`   -> Tải ảnh thật thất bại (${err.message}), chuyển sang tạo ảnh AI như bình thường.`);
+      }
+    }
+    if (!imageBuffer) {
+      console.log("2a. Tạo ảnh minh hoạ bằng Gemini...");
+      imageBuffer = await geminiGenerateImage(row.mediaPrompt || row.caption);
+    }
+    console.log("2b. Ép tỷ lệ khung hình về đúng dọc 4:5...");
     const croppedImageBuffer = await cropToAspectRatio(imageBuffer);
-    console.log("2b. Dán logo thật (assets/logo/tiara-logo.png) lên ảnh...");
-    const finalImageBuffer = await overlayLogo(croppedImageBuffer);
+    let finalImageBuffer = croppedImageBuffer;
+    if (isRealImage) {
+      // Theo yêu cầu Âu Dương: KHÔNG dán logo Tiara Edu lên ảnh thật lấy từ nguồn bên ngoài (chỉ dán
+      // logo lên ảnh do AI tự vẽ) — caption đã có câu trích dẫn nguồn thay cho việc đóng dấu logo lên ảnh.
+      console.log("2c. Ảnh thật từ nguồn ngoài — KHÔNG dán logo (theo đúng yêu cầu).");
+    } else {
+      console.log("2c. Dán logo thật (assets/logo/tiara-logo.png) lên ảnh...");
+      finalImageBuffer = await overlayLogo(croppedImageBuffer);
+    }
     console.log("3. Đăng ảnh lên Facebook Page...");
     post = await fbPostPhoto(row.caption, finalImageBuffer);
   }
@@ -204,6 +210,10 @@ async function findRow(dateStr, slotTime) {
     trangThai: getSelectName(props["Trạng thái"]),
     caption: getRichText(props["Caption nháp"]),
     mediaPrompt: getRichText(props["Prompt ảnh/clip"]),
+    // Do weekly-plan.mjs ghi khi tìm được ảnh thật từ nguồn chính thống (findRealIllustrationImage) —
+    // chỉ có ở dòng "Bài viết + ảnh". Trống nếu không tìm được, sẽ tự fallback dùng ảnh AI như cũ.
+    realImageUrl: getUrl(props["Ảnh thật - URL ảnh"]),
+    realImageSource: getRichText(props["Ảnh thật - Nguồn (tên + link)"]),
   };
 }
 

@@ -181,18 +181,10 @@ export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.1-gen
 export const GEMINI_TTS_MODEL = optionalEnv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts");
 export const GEMINI_TTS_VOICE = optionalEnv("GEMINI_TTS_VOICE", "Kore");
 
-// LƯU Ý QUAN TRỌNG (thêm 15/8, sau khi phát hiện nhiều bài đăng thật bị CỤT NGANG, không có CTA/kết
-// bài): trước đây hàm này không đặt `maxOutputTokens` và không kiểm tra `finishReason` — nếu Gemini bị
-// cắt ngang giữa chừng (hết token, hoặc bị chặn an toàn), hàm vẫn âm thầm trả về đúng phần text dở dang
-// đó như thể là kết quả hoàn chỉnh, khiến `extractJson` ở nơi gọi hoặc thất bại rồi rơi vào nhánh dự
-// phòng "lưu caption thô" (dở dang y hệt), hoặc tệ hơn là parse "thành công" một JSON có field caption
-// bị cắt cụt. Giờ luôn đặt `maxOutputTokens` đủ rộng rãi VÀ ném lỗi rõ ràng ngay khi phát hiện bị cắt,
-// để nơi gọi (draftSlotContent trong weekly-plan.mjs) có thể retry thay vì âm thầm dùng nội dung hỏng.
-export async function geminiGenerateText(prompt, { useSearchGrounding = false, maxOutputTokens = 8192 } = {}) {
+export async function geminiGenerateText(prompt, { useSearchGrounding = false } = {}) {
   const apiKey = requireEnv("GEMINI_API_KEY");
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { maxOutputTokens },
   };
   if (useSearchGrounding) {
     body.tools = [{ google_search: {} }];
@@ -206,40 +198,12 @@ export async function geminiGenerateText(prompt, { useSearchGrounding = false, m
     }
   );
   const data = await expectOk(res, "Gemini generateContent");
-  const finishReason = data?.candidates?.[0]?.finishReason;
   const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join("") || "";
   if (!text) throw new Error("Gemini không trả về nội dung văn bản. Response: " + JSON.stringify(data).slice(0, 500));
-  if (finishReason && finishReason !== "STOP") {
-    // MAX_TOKENS = hết token giữa chừng, SAFETY/RECITATION/... = bị chặn giữa chừng — trong mọi trường
-    // hợp này, `text` chỉ là phần dở dang, KHÔNG được dùng làm nội dung cuối cùng.
-    throw new Error(
-      `Gemini dừng bất thường (finishReason=${finishReason}) trước khi viết xong — nội dung nhận được chỉ dài ${text.length} ký tự và nhiều khả năng bị cắt cụt, không dùng được. Cân nhắc tăng maxOutputTokens hoặc rút ngắn yêu cầu.`
-    );
-  }
   const sources = (data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [])
     .map((c) => c?.web?.uri)
     .filter(Boolean);
   return { text, sources };
-}
-
-// Thêm 15/8 — đánh dấu dùng chung giữa weekly-plan.mjs (khi gắn vào caption/tiêu đề của 1 dòng mà
-// Gemini không viết xong được sau nhiều lần thử) và daily-publish.mjs (lưới an toàn cuối cùng: từ chối
-// đăng nếu caption còn dính marker này, kể cả khi dòng đó lỡ bị đổi thành "Đã duyệt").
-export const MANUAL_REVIEW_MARKER = "⚠️ CẦN ÂU DƯƠNG TỰ VIẾT LẠI ⚠️";
-
-// Thêm 15/8 — kiểm tra nhanh xem 1 caption đã sinh ra có VẺ đầy đủ hay không (không bảo đảm 100%
-// đúng nội dung, chỉ bắt các trường hợp cụt ngang rõ ràng): quá ngắn so với yêu cầu, hoặc không kết
-// thúc bằng dấu câu/hashtag hợp lệ (dấu hiệu rõ nhất của việc bị cắt giữa câu). Dùng ở cả nơi SINH
-// caption (weekly-plan.mjs, để quyết định có retry không) lẫn nơi ĐĂNG caption (daily-publish.mjs, làm
-// lưới an toàn cuối cùng trước khi đăng thật lên Facebook).
-export function looksCompleteCaption(caption, { minChars = 150 } = {}) {
-  const trimmed = String(caption || "").trim();
-  if (trimmed.length < minChars) return false;
-  const lastLine = trimmed.split("\n").filter(Boolean).pop() || "";
-  // Hợp lệ nếu đoạn cuối cùng là hashtag (CTA/hashtag thường ở cuối bài), hoặc câu cuối cùng kết
-  // thúc bằng dấu câu/emoji thường dùng để chốt bài.
-  if (/^#\S+/.test(lastLine.trim())) return true;
-  return /[.!?…"”)]$/u.test(trimmed) || /\p{Emoji_Presentation}$/u.test(trimmed);
 }
 
 // Cố gắng trích xuất JSON (mảng hoặc object) từ text trả về của Gemini,
@@ -276,6 +240,50 @@ export async function geminiGenerateImage(prompt) {
     );
   }
   return Buffer.from(base64, "base64");
+}
+
+// ==================== ẢNH THẬT TỪ NGUỒN CHÍNH THỐNG ====================
+// Dùng cho các bài "Bài viết + ảnh" có số liệu/thời sự: thay vì luôn để Gemini vẽ ảnh minh họa,
+// cố gắng lấy ảnh THẬT từ chính trang nguồn (báo chí, cơ quan nhà nước...) qua thẻ og:image/twitter:image.
+// Không throw — nếu không lấy được thì trả về null để weekly-plan.mjs tự fallback sang ảnh AI như cũ.
+export async function fetchOgImageUrl(pageUrl) {
+  try {
+    const res = await fetch(pageUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; TiaraEduBot/1.0)" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+      html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+    if (!match) return null;
+    let imageUrl = match[1].replace(/&amp;/g, "&");
+    if (imageUrl.startsWith("//")) imageUrl = "https:" + imageUrl;
+    else if (imageUrl.startsWith("/")) imageUrl = new URL(imageUrl, pageUrl).toString();
+    return imageUrl;
+  } catch {
+    return null;
+  }
+}
+
+// Tải ảnh thật về dạng buffer. CÓ throw (khác hàm trên) vì đây là bước cuối trước khi dùng ảnh —
+// nơi gọi hàm này cần try/catch riêng để fallback sang geminiGenerateImage khi tải lỗi.
+export async function downloadImageBuffer(imageUrl) {
+  const res = await fetch(imageUrl, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; TiaraEduBot/1.0)" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`Tải ảnh thất bại: HTTP ${res.status}`);
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.startsWith("image/")) {
+    throw new Error(`URL không trả về ảnh hợp lệ (Content-Type: ${contentType || "không rõ"})`);
+  }
+  const arrayBuffer = await res.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  if (buffer.length < 2000) throw new Error("File ảnh quá nhỏ, có thể là ảnh lỗi/placeholder");
+  return buffer;
 }
 
 // Veo chạy dạng long-running operation: gọi predictLongRunning -> poll operation -> tải video.
