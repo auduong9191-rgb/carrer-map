@@ -38,6 +38,7 @@ import {
   estimateCardReadingSeconds,
   getMediaDurationSeconds,
   overlayLogo,
+  cropToAspectRatio,
 } from "./lib.mjs";
 
 const NOTION_WEEKLY_DATA_SOURCE_ID = optionalEnv(
@@ -84,6 +85,9 @@ async function main() {
     console.log(`   -> Thẻ chữ "${spec.cardTitle}", ${spec.cardItems.length} ý${spec.hasVoiceover ? ", có giọng đọc" : ", chạy chữ (không giọng đọc)"}.`);
 
     console.log("2a. Tạo ảnh nền (Gemini)...");
+    // LƯU Ý: watermark logo to/mờ giữa clip KHÔNG dán ở đây nữa — composeClipVideo() tự dán đè lên
+    // khung hình cuối cùng (sau khi ghép nền + thẻ chữ), để không bị hiệu ứng mờ nền (Ken Burns) làm
+    // mờ theo và không bị thẻ chữ che mất. Xem chi tiết trong lib.mjs.
     const imageBuffer = await geminiGenerateImage(spec.imagePrompt || row.caption);
 
     let voiceoverWavBuffer = null;
@@ -94,7 +98,18 @@ async function main() {
       const tmpPath = "/tmp/_voice_duration_check.wav";
       const { writeFile } = await import("node:fs/promises");
       await writeFile(tmpPath, voiceoverWavBuffer);
-      durationSec = Math.max(12, Math.round(await getMediaDurationSeconds(tmpPath)) + 2);
+      const voiceDurationSec = await getMediaDurationSeconds(tmpPath);
+      // Theo yêu cầu Âu Dương: MỌI clip (kể cả có giọng đọc thật) đều tối đa 10 giây. voiceoverScript
+      // đã được yêu cầu Gemini viết rất ngắn (~20-28 chữ, ~7-9s) để vừa khung này, nhưng Gemini không
+      // phải lúc nào cũng bám đúng số chữ — nếu giọng đọc thực tế dài hơn trần 10s, composeClipVideo()
+      // có fade-out an toàn ở cuối nên không bị ngắt tiếng đột ngột, nhưng câu nói có thể chưa kịp nói
+      // hết. Cảnh báo rõ để Âu Dương biết nếu việc này lặp lại nhiều (có thể cần rút ngắn thêm prompt).
+      durationSec = Math.min(10, Math.max(6, Math.round(voiceDurationSec) + 1));
+      if (voiceDurationSec > durationSec + 0.3) {
+        console.warn(
+          `   -> CẢNH BÁO: giọng đọc thực tế dài ${voiceDurationSec.toFixed(1)}s, vượt trần 10s/clip — clip sẽ dừng ở ${durationSec}s (có fade-out êm, nhưng câu nói có thể bị cắt ngang chưa hết ý). Nếu lặp lại nhiều lần, cân nhắc rút ngắn hướng dẫn viết voiceoverScript hơn nữa trong weekly-plan.mjs.`
+        );
+      }
     } else {
       durationSec = estimateCardReadingSeconds(spec);
     }
@@ -116,8 +131,10 @@ async function main() {
     post = await fbPostVideo(row.caption, videoBuffer);
   } else {
     const imageBuffer = await geminiGenerateImage(row.mediaPrompt || row.caption);
-    console.log("2a. Dán logo thật (assets/logo/tiara-logo.png) lên ảnh...");
-    const finalImageBuffer = await overlayLogo(imageBuffer);
+    console.log("2a. Ép tỷ lệ khung hình về đúng dọc 4:5...");
+    const croppedImageBuffer = await cropToAspectRatio(imageBuffer);
+    console.log("2b. Dán logo thật (assets/logo/tiara-logo.png) lên ảnh...");
+    const finalImageBuffer = await overlayLogo(croppedImageBuffer);
     console.log("3. Đăng ảnh lên Facebook Page...");
     post = await fbPostPhoto(row.caption, finalImageBuffer);
   }

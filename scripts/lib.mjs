@@ -509,14 +509,16 @@ function wrapClipText(text, maxChars) {
 
 // Ước lượng thời lượng clip (giây) đủ để đọc hết thẻ chữ khi KHÔNG có giọng đọc — dựa theo tổng số
 // ký tự hiển thị, tốc độ đọc lướt trung bình ~14 ký tự/giây cho video ngắn, cộng thêm thời gian đệm
-// đầu/cuối. Clamp trong khoảng 12-40s để clip không quá ngắn (không kịp đọc) hay quá dài (mất view).
+// đầu/cuối. Theo yêu cầu Âu Dương: MỌI clip (chạy chữ hay có giọng đọc) đều tối đa 10 giây — clip
+// ngắn dạng thẻ chữ, không cần dài. Clamp trong khoảng 6-10s: đủ ngắn để không lê thê khi nội dung
+// ít, nhưng không bao giờ vượt trần 10s.
 export function estimateCardReadingSeconds({ cardTitle, cardItems, cardNote }) {
   const totalChars =
     (cardTitle || "").length +
     (cardItems || []).reduce((sum, it) => sum + (it.heading || "").length + (it.detail || "").length, 0) +
     (cardNote || "").length;
   const seconds = totalChars / 14 + 3.5;
-  return Math.max(12, Math.min(40, Math.round(seconds)));
+  return Math.max(6, Math.min(10, Math.round(seconds)));
 }
 
 export async function getMediaDurationSeconds(filePath) {
@@ -544,6 +546,44 @@ export async function getImageDimensions(filePath) {
   return { width, height };
 }
 
+// ==================== ÉP TỶ LỆ KHUNG HÌNH 4:5 DỌC (ffmpeg) ====================
+// Gemini không phải lúc nào cũng tuân thủ đúng tỷ lệ khung hình được yêu cầu trong prompt (xem
+// scripts/image-style.md mục "Tỷ lệ khung hình bắt buộc") — dễ ra ảnh vuông/ngang lệch với cách
+// đăng ảnh dọc thật trên Facebook feed. Hàm này là lớp an toàn cuối: crop CĂN GIỮA ảnh Gemini trả về
+// (dù là tỷ lệ nào) về đúng 4:5, rồi scale về kích thước cố định — chạy SAU geminiGenerateImage() và
+// TRƯỚC overlayLogo() trong daily-publish.mjs. Nếu ảnh đã đúng tỷ lệ (sai số nhỏ) thì bỏ qua bước
+// crop, giữ nguyên ảnh gốc để không mất chi tiết không cần thiết.
+export async function cropToAspectRatio(imageBuffer, { ratio = 4 / 5, outputWidth = 1080 } = {}) {
+  const dir = await mkdtemp(path.join(tmpdir(), "tiara-crop-"));
+  try {
+    const inPath = path.join(dir, "in.png");
+    const outPath = path.join(dir, "out.png");
+    await writeFile(inPath, imageBuffer);
+
+    const { width, height } = await getImageDimensions(inPath);
+    const currentRatio = width / height;
+    if (Math.abs(currentRatio - ratio) < 0.01) return imageBuffer;
+
+    const outputHeight = Math.round(outputWidth / ratio);
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-i", inPath,
+      "-vf",
+      `crop='if(gt(iw/ih,${ratio}),ih*${ratio},iw)':'if(gt(iw/ih,${ratio}),ih,iw/${ratio})',scale=${outputWidth}:${outputHeight}`,
+      "-frames:v", "1",
+      "-update", "1",
+      outPath,
+    ]);
+
+    return await readFile(outPath);
+  } catch (err) {
+    console.warn(`   (Không crop được ảnh về đúng tỷ lệ 4:5, đăng nguyên ảnh gốc: ${err.message})`);
+    return imageBuffer;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 // ==================== DÁN LOGO THẬT LÊN ẢNH (ffmpeg) ====================
 // Trước đây nhờ Gemini tự "vẽ lại" logo vào trong prompt — hay bị méo/sai chi tiết ("logo vẽ lại
 // xấu"). Giờ dùng file logo GỐC cố định (assets/logo/tiara-logo.png — PNG nền trong suốt, xuất từ
@@ -552,24 +592,67 @@ export async function getImageDimensions(filePath) {
 // về ảnh tỉ lệ nào. Nếu thiếu file logo (ví dụ máy dev chưa tải), bỏ qua bước này thay vì làm lỗi
 // cả script — vẫn đăng được ảnh, chỉ là chưa có logo.
 export const LOGO_PATH = optionalEnv("LOGO_PATH", path.join(process.cwd(), "assets", "logo", "tiara-logo.png"));
-const LOGO_ASPECT_RATIO = 1096 / 928; // tỉ lệ rộng/cao thật của assets/logo/tiara-logo.png — sửa lại nếu sau này đổi file logo khác tỉ lệ
+// Bản logo màu sáng (trắng), cùng hình/cùng tỉ lệ với LOGO_PATH, chỉ khác màu — dùng khi dán lên nền
+// tối (nhóm jewel-tone) để logo đen gốc không bị chìm mất. Xem overlayLogo() bên dưới: hệ thống tự đo
+// độ sáng thật của ảnh nền bằng ffmpeg rồi tự chọn đúng bản, không dựa vào mô tả/đoán của Gemini.
+export const LOGO_LIGHT_PATH = optionalEnv("LOGO_LIGHT_PATH", path.join(process.cwd(), "assets", "logo", "tiara-logo-light.png"));
+const LOGO_ASPECT_RATIO = 1096 / 928; // tỉ lệ rộng/cao thật của assets/logo/tiara-logo*.png — sửa lại nếu sau này đổi file logo khác tỉ lệ
+// Ngưỡng độ sáng trung bình (thang luma 0-255, do ffmpeg signalstats đo) để quyết định nền là "tối"
+// hay "sáng" — dưới ngưỡng này dùng LOGO_LIGHT_PATH, từ ngưỡng trở lên dùng LOGO_PATH (đen gốc).
+const LOGO_BRIGHTNESS_THRESHOLD = 128;
+
+// Đo độ sáng trung bình (luma, thang 0-255) của 1 ảnh bằng bộ lọc signalstats có sẵn trong ffmpeg —
+// không cần thêm thư viện ngoài, đúng triết lý zero-dependency của cả dự án.
+export async function getAverageLuma(filePath) {
+  try {
+    const { stdout } = await execFileAsync("ffmpeg", [
+      "-i", filePath,
+      "-vf", "signalstats,metadata=print:file=-",
+      "-f", "null", "-",
+    ]);
+    const match = stdout.match(/YAVG=([\d.]+)/);
+    if (!match) throw new Error("Không đọc được YAVG từ signalstats");
+    return parseFloat(match[1]);
+  } catch (err) {
+    console.warn(`   (Không đo được độ sáng ảnh nền, mặc định coi là nền sáng (dùng logo đen): ${err.message})`);
+    return 255;
+  }
+}
+
+// Chọn đúng file logo (đen gốc / sáng) theo độ sáng nền đo được, có fallback nếu bản ưu tiên bị thiếu
+// file — dùng chung cho overlayLogo() (ảnh Bài viết) và composeClipVideo() (watermark Clip). Trả về
+// null nếu không tìm thấy file logo nào cả.
+async function pickLogoPath(avgLuma) {
+  const preferredLogoPath = avgLuma < LOGO_BRIGHTNESS_THRESHOLD ? LOGO_LIGHT_PATH : LOGO_PATH;
+  const fallbackLogoPath = preferredLogoPath === LOGO_LIGHT_PATH ? LOGO_PATH : LOGO_LIGHT_PATH;
+  try {
+    await readFile(preferredLogoPath);
+    return preferredLogoPath;
+  } catch {
+    try {
+      await readFile(fallbackLogoPath);
+      console.warn(`   (Không tìm thấy ${preferredLogoPath}, dùng tạm ${fallbackLogoPath} thay thế.)`);
+      return fallbackLogoPath;
+    } catch {
+      console.warn(`   (Không tìm thấy file logo nào (${LOGO_PATH} / ${LOGO_LIGHT_PATH}) — bỏ qua bước dán logo, không phải lỗi nghiêm trọng.)`);
+      return null;
+    }
+  }
+}
 
 export async function overlayLogo(
   imageBuffer,
-  { widthRatio = 0.16, marginRatio = 0.045, position = "bottom-left" } = {}
+  { widthRatio = 0.16, marginRatio = 0.045, position = "bottom-left", opacity = 1 } = {}
 ) {
-  try {
-    await readFile(LOGO_PATH);
-  } catch {
-    console.warn(`   (Không tìm thấy file logo tại ${LOGO_PATH} — đăng ảnh không có logo, không phải lỗi nghiêm trọng.)`);
-    return imageBuffer;
-  }
-
   const dir = await mkdtemp(path.join(tmpdir(), "tiara-logo-"));
   try {
     const bgPath = path.join(dir, "bg.png");
     const outPath = path.join(dir, "out.png");
     await writeFile(bgPath, imageBuffer);
+
+    const avgLuma = await getAverageLuma(bgPath);
+    const logoPath = await pickLogoPath(avgLuma);
+    if (!logoPath) return imageBuffer;
 
     const { width: bgW, height: bgH } = await getImageDimensions(bgPath);
     const logoW = Math.round(bgW * widthRatio);
@@ -591,6 +674,10 @@ export async function overlayLogo(
         x = bgW - logoW - marginX;
         y = marginY;
         break;
+      case "center":
+        x = Math.round((bgW - logoW) / 2);
+        y = Math.round((bgH - logoH) / 2);
+        break;
       case "bottom-left":
       default:
         x = marginX;
@@ -598,12 +685,14 @@ export async function overlayLogo(
         break;
     }
 
+    // opacity: 1 = giữ nguyên (logo góc nhỏ như bình thường), <1 = làm mờ logo trước khi dán —
+    // dùng cho watermark to giữa ảnh nền Clip (chống ăn cắp nội dung) mà không che hoàn toàn ảnh nền.
     await execFileAsync("ffmpeg", [
       "-y",
       "-i", bgPath,
-      "-i", LOGO_PATH,
+      "-i", logoPath,
       "-filter_complex",
-      `[1:v]scale=${logoW}:${logoH}[logo];[0:v][logo]overlay=${x}:${y}`,
+      `[1:v]scale=${logoW}:${logoH},format=rgba,colorchannelmixer=aa=${opacity}[logo];[0:v][logo]overlay=${x}:${y}`,
       "-frames:v", "1",
       "-update", "1",
       outPath,
@@ -649,29 +738,106 @@ export async function composeClipVideo({
 
     const CARD_W = 960, PAD_X = 100;
     const contentWidth = CARD_W - PAD_X * 2;
-    const titleSize = 50, headingSize = 38, detailSize = 31, noteSize = 29, lineGap = 1.3;
     const BOLD_FACTOR = 0.62, REG_FACTOR = 0.53;
-
-    const titleLines = wrapClipText(cardTitle, charsPerLine(titleSize, contentWidth, BOLD_FACTOR));
-    const itemBlocks = (cardItems || []).map((it) => ({
-      headingLines: wrapClipText(`✓ ${it.heading}`, charsPerLine(headingSize, contentWidth, BOLD_FACTOR)),
-      detailLines: it.detail ? wrapClipText(it.detail, charsPerLine(detailSize, contentWidth, REG_FACTOR)) : [],
-    }));
-    const noteLines = cardNote ? wrapClipText(cardNote, charsPerLine(noteSize, contentWidth - 60, REG_FACTOR)) : [];
-
-    const titleBlockH = titleLines.length * titleSize * lineGap;
     const ITEM_GAP = 30;
-    let itemsBlockH = 0;
-    for (const b of itemBlocks) {
-      itemsBlockH += b.headingLines.length * headingSize * lineGap + 8;
-      itemsBlockH += b.detailLines.length ? b.detailLines.length * detailSize * lineGap : 0;
-      itemsBlockH += ITEM_GAP;
-    }
-    const noteBlockH = noteLines.length ? noteLines.length * noteSize * lineGap + 50 : 0;
     const PAD_TOP = 70, PAD_BOTTOM = 70, GAP_TITLE_ITEMS = 46;
-    const cardH = Math.round(PAD_TOP + titleBlockH + GAP_TITLE_ITEMS + itemsBlockH + noteBlockH + PAD_BOTTOM);
+    const lineGap = 1.3;
+
+    // An toàn khi nội dung dài hơn khuyến nghị trong prompt (3-5 ý, mỗi ý ngắn) — làm theo 2 bước:
+    // (1) tự thu nhỏ cỡ chữ dần tới CỠ TỐI THIỂU (60% cỡ gốc — không thu nhỏ hơn để chữ vẫn đọc được);
+    // (2) nếu vẫn tràn khung hình dù đã ở cỡ tối thiểu, CẮT BỚT các mục cuối (giữ nguyên các mục đầu
+    // theo đúng thứ tự Gemini đã sắp — prompt đã yêu cầu sắp mục gợi tò mò lên trước) và thêm 1 "slide"
+    // ngắn ở cuối clip mời xem tiếp caption, thay vì để tràn/mất chữ không kiểm soát. Vì vậy caption
+    // của Clip LUÔN được yêu cầu viết lại đầy đủ toàn bộ nội dung (xem weekly-plan.mjs) — có bị cắt bớt
+    // trên thẻ chữ thì caption vẫn có sẵn nội dung trọn vẹn để người xem đọc tiếp.
+    const MAX_CARD_H = 1920 - 160; // chừa lề trên/dưới tối thiểu 80px mỗi bên
+    const MIN_FONT_SCALE = 0.6;
+    let fontScale = 1;
+    let titleSize, headingSize, detailSize, noteSize;
+    let titleLines, itemBlocks, noteLines, titleBlockH, itemsBlockH, noteBlockH, cardH;
+    let overflowed = false;
+    for (;;) {
+      titleSize = Math.round(50 * fontScale);
+      headingSize = Math.round(38 * fontScale);
+      detailSize = Math.round(31 * fontScale);
+      noteSize = Math.round(29 * fontScale);
+
+      titleLines = wrapClipText(cardTitle, charsPerLine(titleSize, contentWidth, BOLD_FACTOR));
+      itemBlocks = (cardItems || []).map((it) => ({
+        headingLines: wrapClipText(`✓ ${it.heading}`, charsPerLine(headingSize, contentWidth, BOLD_FACTOR)),
+        detailLines: it.detail ? wrapClipText(it.detail, charsPerLine(detailSize, contentWidth, REG_FACTOR)) : [],
+      }));
+      noteLines = cardNote ? wrapClipText(cardNote, charsPerLine(noteSize, contentWidth - 60, REG_FACTOR)) : [];
+
+      titleBlockH = titleLines.length * titleSize * lineGap;
+      itemsBlockH = 0;
+      for (const b of itemBlocks) {
+        itemsBlockH += b.headingLines.length * headingSize * lineGap + 8;
+        itemsBlockH += b.detailLines.length ? b.detailLines.length * detailSize * lineGap : 0;
+        itemsBlockH += ITEM_GAP;
+      }
+      noteBlockH = noteLines.length ? noteLines.length * noteSize * lineGap + 50 : 0;
+      cardH = Math.round(PAD_TOP + titleBlockH + GAP_TITLE_ITEMS + itemsBlockH + noteBlockH + PAD_BOTTOM);
+
+      if (cardH <= MAX_CARD_H) break;
+      if (fontScale <= MIN_FONT_SCALE) {
+        overflowed = true;
+        break;
+      }
+      fontScale = Math.round((fontScale - 0.1) * 10) / 10;
+    }
+
+    let droppedItemCount = 0;
+    if (overflowed) {
+      // "Nội dung dài": thay vì cố nhồi nhét càng nhiều mục càng tốt ở cỡ chữ nhỏ xíu (rối mắt, không
+      // đẹp), CHỈ giữ TỐI ĐA 3 mục đầu tiên (đúng thứ tự Gemini đã sắp — gợi tò mò lên trước), phần
+      // còn lại luôn có sẵn trong caption đầy đủ (câu mở đầu caption cũng gợi tò mò về ý cuối — xem
+      // weekly-plan.mjs). Bỏ cardNote gốc (nhường chỗ cho slide 2). Vì chỉ còn tối đa 3 mục, chạy lại
+      // vòng lặp thu cỡ chữ TỪ ĐẦU (scale=1) — gần như luôn ra cỡ chữ đẹp hơn hẳn so với nhồi nhét toàn
+      // bộ nội dung ở cỡ tối thiểu.
+      const cappedItems = (cardItems || []).slice(0, 3);
+      droppedItemCount = (cardItems || []).length - cappedItems.length;
+
+      fontScale = 1;
+      for (;;) {
+        titleSize = Math.round(50 * fontScale);
+        headingSize = Math.round(38 * fontScale);
+        detailSize = Math.round(31 * fontScale);
+
+        titleLines = wrapClipText(cardTitle, charsPerLine(titleSize, contentWidth, BOLD_FACTOR));
+        itemBlocks = cappedItems.map((it) => ({
+          headingLines: wrapClipText(`✓ ${it.heading}`, charsPerLine(headingSize, contentWidth, BOLD_FACTOR)),
+          detailLines: it.detail ? wrapClipText(it.detail, charsPerLine(detailSize, contentWidth, REG_FACTOR)) : [],
+        }));
+
+        titleBlockH = titleLines.length * titleSize * lineGap;
+        itemsBlockH = 0;
+        for (const b of itemBlocks) {
+          itemsBlockH += b.headingLines.length * headingSize * lineGap + 8;
+          itemsBlockH += b.detailLines.length ? b.detailLines.length * detailSize * lineGap : 0;
+          itemsBlockH += ITEM_GAP;
+        }
+        cardH = Math.round(PAD_TOP + titleBlockH + GAP_TITLE_ITEMS + itemsBlockH + PAD_BOTTOM);
+
+        if (cardH <= MAX_CARD_H || fontScale <= MIN_FONT_SCALE) break;
+        fontScale = Math.round((fontScale - 0.1) * 10) / 10;
+      }
+      noteLines = [];
+      noteBlockH = 0;
+    }
+
     const cardX = Math.round((1080 - CARD_W) / 2);
     const cardY = Math.max(40, Math.round((1920 - cardH) / 2));
+
+    // Nếu tràn: slide 2 ("đọc tiếp caption") chiếm 1 đoạn ngắn cuối clip, slide 1 (nội dung đã cắt)
+    // chiếm phần còn lại. Không tràn: slide 1 hiển thị suốt clip như bình thường, không có slide 2.
+    const SLIDE2_DURATION = overflowed ? Math.min(3.5, Math.max(2, durationSec * 0.25)) : 0;
+    const slide1End = durationSec - SLIDE2_DURATION;
+    if (overflowed) {
+      console.warn(
+        `   (Nội dung thẻ chữ dài hơn khung hình — chỉ giữ tối đa 3/${itemBlocks.length + droppedItemCount} mục đầu trên thẻ, thêm slide "đọc tiếp caption" ở ${SLIDE2_DURATION.toFixed(1)}s cuối clip. Câu gợi tò mò về ý cuối cùng nằm ở đầu caption (Gemini viết), không nằm trên clip. Caption cần có sẵn nội dung đầy đủ.)`
+      );
+    }
 
     let fileIdx = 0;
     async function textFile(content) {
@@ -684,18 +850,27 @@ export async function composeClipVideo({
     const fps = 25;
     const totalFrames = Math.max(1, Math.round(durationSec * fps));
     const filters = [];
+    // x/y tính theo công thức căn giữa (thay vì mặc định neo góc trên-trái của zoompan) — để hiệu ứng
+    // Ken Burns zoom đúng từ tâm khung hình, không trôi lệch dần về 1 góc theo thời gian. Quan trọng
+    // với watermark logo dán giữa ảnh nền (xem overlayLogo position="center") — nếu không căn giữa ở
+    // đây, watermark sẽ bị lệch khỏi tâm dần về cuối clip dù đã dán đúng giữa ảnh gốc.
     filters.push(
       `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=6,eq=brightness=-0.06,` +
-        `zoompan=z='min(zoom+0.0006,1.15)':d=${totalFrames}:s=1080x1920:fps=${fps}[bg]`
+        `zoompan=z='min(zoom+0.0006,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${totalFrames}:s=1080x1920:fps=${fps}[bg]`
     );
     let last = "bg";
-    filters.push(`[${last}]drawbox=x=${cardX}:y=${cardY}:w=${CARD_W}:h=${cardH}:color=${colors.card}@0.97:t=fill[panel]`);
+
+    // Suffix gắn vào cuối mọi filter thuộc "slide 1" — chỉ giới hạn thời gian hiển thị khi có slide 2
+    // phía sau (trường hợp tràn nội dung); bình thường (không tràn) hiển thị suốt clip như trước giờ.
+    const s1 = overflowed ? `:enable='between(t,0,${slide1End.toFixed(2)})'` : "";
+
+    filters.push(`[${last}]drawbox=x=${cardX}:y=${cardY}:w=${CARD_W}:h=${cardH}:color=${colors.card}@0.97:t=fill${s1}[panel]`);
     last = "panel";
 
     const titleFile = await textFile(titleLines.join("\n"));
     filters.push(
       `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${titleFile}:fontcolor=${colors.heading}:` +
-        `fontsize=${titleSize}:line_spacing=12:x=${cardX + PAD_X}:y=${cursorY}[t0]`
+        `fontsize=${titleSize}:line_spacing=12:x=${cardX + PAD_X}:y=${cursorY}${s1}[t0]`
     );
     last = "t0";
     cursorY += titleBlockH + GAP_TITLE_ITEMS;
@@ -705,7 +880,7 @@ export async function composeClipVideo({
       const hFile = await textFile(b.headingLines.join("\n"));
       filters.push(
         `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${hFile}:fontcolor=${colors.heading}:` +
-          `fontsize=${headingSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}[h${i}]`
+          `fontsize=${headingSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}${s1}[h${i}]`
       );
       last = `h${i}`;
       cursorY += b.headingLines.length * headingSize * lineGap + 8;
@@ -714,7 +889,7 @@ export async function composeClipVideo({
         const dFile = await textFile(b.detailLines.join("\n"));
         filters.push(
           `[${last}]drawtext=fontfile=${CLIP_FONT_REGULAR_PATH}:textfile=${dFile}:fontcolor=${colors.detail}:` +
-            `fontsize=${detailSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}[d${i}]`
+            `fontsize=${detailSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}${s1}[d${i}]`
         );
         last = `d${i}`;
         cursorY += b.detailLines.length * detailSize * lineGap;
@@ -726,17 +901,54 @@ export async function composeClipVideo({
       const noteBoxY = cursorY;
       const noteBoxH = noteBlockH - 10;
       filters.push(
-        `[${last}]drawbox=x=${cardX + 40}:y=${noteBoxY}:w=${CARD_W - 80}:h=${noteBoxH}:color=${colors.heading}@0.10:t=fill[nbox]`
+        `[${last}]drawbox=x=${cardX + 40}:y=${noteBoxY}:w=${CARD_W - 80}:h=${noteBoxH}:color=${colors.heading}@0.10:t=fill${s1}[nbox]`
       );
       last = "nbox";
       const nFile = await textFile(noteLines.join("\n"));
       filters.push(
         `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${nFile}:fontcolor=${colors.heading}:` +
-          `fontsize=${noteSize}:line_spacing=6:x=${cardX + 70}:y=${noteBoxY + 25}[vout]`
+          `fontsize=${noteSize}:line_spacing=6:x=${cardX + 70}:y=${noteBoxY + 25}${s1}[vout]`
       );
       last = "vout";
     } else {
       filters.push(`[${last}]null[vout]`);
+      last = "vout";
+    }
+
+    // ---- Slide 2 (chỉ có khi overflowed): card ngắn mời xem tiếp caption, hiện ở đoạn cuối clip, đè
+    // lên đúng chỗ slide 1 vừa "tắt" (nhờ enable= của s1 kết thúc đúng lúc s2 bắt đầu).
+    if (overflowed) {
+      // LƯU Ý: không dùng emoji trong text vẽ bằng drawtext — font NotoSans không có glyph emoji màu,
+      // ffmpeg sẽ vẽ ra ô vuông trống (tofu box) thay vì icon, đã test thấy lỗi này thực tế.
+      const closeTitleLines = wrapClipText("CÒN TIẾP TRONG CAPTION", charsPerLine(headingSize, contentWidth, BOLD_FACTOR));
+      // LƯU Ý: câu gợi tò mò ("phần quan trọng nhất là ý cuối cùng...") nằm ở CÂU MỞ ĐẦU của caption
+      // (xem weekly-plan.mjs), KHÔNG đặt ở đây — slide 2 chỉ cần 1 lời mời ngắn gọn, trung lập.
+      const closeBodyText = "Đọc trọn vẹn nội dung đầy đủ ở phần chú thích ngay bên dưới bài viết này nhé";
+      const closeBodyLines = wrapClipText(closeBodyText, charsPerLine(detailSize, contentWidth, REG_FACTOR));
+      const closeTitleH = closeTitleLines.length * headingSize * lineGap;
+      const closeBodyH = closeBodyLines.length * detailSize * lineGap;
+      const CLOSE_PAD = 70, CLOSE_GAP = 30;
+      const closeCardH = Math.round(CLOSE_PAD * 2 + closeTitleH + CLOSE_GAP + closeBodyH);
+      const closeCardY = Math.max(40, Math.round((1920 - closeCardH) / 2));
+      const s2 = `:enable='between(t,${slide1End.toFixed(2)},${durationSec.toFixed(2)})'`;
+
+      filters.push(`[${last}]drawbox=x=${cardX}:y=${closeCardY}:w=${CARD_W}:h=${closeCardH}:color=${colors.card}@0.97:t=fill${s2}[cpanel]`);
+      last = "cpanel";
+
+      const closeTitleFile = await textFile(closeTitleLines.join("\n"));
+      let closeCursorY = closeCardY + CLOSE_PAD;
+      filters.push(
+        `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${closeTitleFile}:fontcolor=${colors.heading}:` +
+          `fontsize=${headingSize}:line_spacing=10:x=${cardX + PAD_X}:y=${closeCursorY}${s2}[ct0]`
+      );
+      last = "ct0";
+      closeCursorY += closeTitleH + CLOSE_GAP;
+
+      const closeBodyFile = await textFile(closeBodyLines.join("\n"));
+      filters.push(
+        `[${last}]drawtext=fontfile=${CLIP_FONT_REGULAR_PATH}:textfile=${closeBodyFile}:fontcolor=${colors.detail}:` +
+          `fontsize=${detailSize}:line_spacing=8:x=${cardX + PAD_X}:y=${closeCursorY}${s2}[vout]`
+      );
       last = "vout";
     }
 
@@ -766,7 +978,20 @@ export async function composeClipVideo({
       const voicePath = path.join(dir, "voice.wav");
       await writeFile(voicePath, voiceoverWavBuffer);
       inputs.push("-i", voicePath);
-      audioParts.push(`[${audioInputIdx}:a]volume=1.0[voice]`);
+      // atrim + apad + afade: clip giờ tối đa 10s theo yêu cầu Âu Dương.
+      // - atrim: nếu giọng đọc thực tế DÀI hơn durationSec (Gemini TTS không phải lúc nào cũng bám
+      //   đúng số chữ đã yêu cầu), cắt bớt cho khớp — "-t" ở output cũng sẽ cắt cứng đúng lúc đó.
+      // - apad=whole_dur: nếu giọng đọc NGẮN hơn durationSec (ví dụ script rất ngắn), đệm thêm khoảng
+      //   lặng cho đủ đúng durationSec. QUAN TRỌNG: thiếu bước này, khi clip KHÔNG có nhạc nền (thư mục
+      //   assets/music/ trống) thì audio track sẽ ngắn hơn durationSec, và cờ "-shortest" ở output sẽ
+      //   cắt cả video theo đúng độ dài audio ngắn đó — clip xuất ra ngắn hơn dự tính mà không báo lỗi
+      //   gì (đã phát hiện qua test thực tế). apad đảm bảo audio luôn dài đúng durationSec.
+      // - afade: fade êm ngay trước điểm cắt, tránh tiếng bị ngắt đột ngột giữa từ nếu rơi vào trường
+      //   hợp bị cắt ở atrim.
+      audioParts.push(
+        `[${audioInputIdx}:a]atrim=0:${durationSec.toFixed(2)},apad=whole_dur=${durationSec.toFixed(2)},volume=1.0,` +
+          `afade=t=out:st=${Math.max(0, durationSec - 0.4).toFixed(2)}:d=0.4[voice]`
+      );
       voiceLabel = "voice";
       audioInputIdx++;
     }
@@ -785,6 +1010,26 @@ export async function composeClipVideo({
       // số thứ tự input (không qua filter_complex nên không có ngoặc vuông).
       inputs.push("-f", "lavfi", "-t", durationSec.toFixed(2), "-i", "anullsrc=r=24000:cl=mono");
       audioMapArg = `${audioInputIdx}:a`;
+      audioInputIdx++; // giữ đúng bất biến: audioInputIdx luôn = chỉ số input tiếp theo còn trống
+    }
+
+    // ---- Watermark logo to, mờ, đè lên KHUNG HÌNH CUỐI CÙNG (sau khi đã ghép nền + thẻ chữ) — CỐ Ý
+    // đặt ở bước này thay vì dán thẳng lên ảnh nền thô, vì nếu dán trước thì watermark sẽ bị chính
+    // gblur/darken của nền (Ken Burns) làm mờ theo và có thể bị thẻ chữ che mất — đã test thực tế thấy
+    // rõ (dòng chữ nhỏ trong logo gần như không đọc được). Đặt ở đây thì watermark luôn nét 100%, luôn
+    // hiện rõ suốt cả clip, đúng mục đích chống ăn cắp nội dung.
+    const bgLuma = await getAverageLuma(imagePath);
+    const clipLogoPath = await pickLogoPath(bgLuma);
+    if (clipLogoPath) {
+      const wmW = Math.round(1080 * 0.45);
+      const wmH = Math.round(wmW / LOGO_ASPECT_RATIO);
+      const wmX = Math.round((1080 - wmW) / 2);
+      const wmY = Math.round((1920 - wmH) / 2);
+      const logoInputIdx = audioInputIdx; // chỉ số input tiếp theo còn trống, tính đúng sau khối audio ở trên
+      inputs.push("-i", clipLogoPath);
+      filters.push(`[${logoInputIdx}:v]scale=${wmW}:${wmH},format=rgba,colorchannelmixer=aa=0.35[wm]`);
+      filters.push(`[${last}][wm]overlay=${wmX}:${wmY}[final]`);
+      last = "final";
     }
 
     const allFilters = [...filters, ...audioParts].join(";");

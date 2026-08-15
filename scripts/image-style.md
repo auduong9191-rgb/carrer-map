@@ -30,9 +30,22 @@ ràng — TUYỆT ĐỐI không phải icon/hình minh hoạ vector phẳng, kh�
   top-left lighting, visible soft shadows, glossy highlights, shallow depth of field, photorealistic
   — NOT flat vector icon, NOT flat cutout illustration".
 
-Với các poster có chủ thể lớn (người thật, tượng/chất liệu 3D-render) — xem mục "Poster hero" bên
-dưới — nguyên tắc tương tự: ánh sáng có hướng rõ ràng, đổ bóng tạo khối, có cảm giác không khí/chiều
-sâu tách chủ thể khỏi nền (mờ nền nhẹ, ánh sáng toả, hoặc lớp mây/khói mỏng), không phẳng.
+Với các poster có chủ thể lớn (minh hoạ nhân vật, tượng/chất liệu 3D-render, hoặc vật thể biểu
+trưng — toàn bộ do AI tạo, KHÔNG dùng ảnh chụp người thật) — xem mục "Poster hero" bên dưới — nguyên
+tắc tương tự: ánh sáng có hướng rõ ràng, đổ bóng tạo khối, có cảm giác không khí/chiều sâu tách chủ
+thể khỏi nền (mờ nền nhẹ, ánh sáng toả, hoặc lớp mây/khói mỏng), không phẳng.
+
+## Tỷ lệ khung hình bắt buộc: ảnh dọc 4:5
+
+Mọi ảnh "Bài viết + ảnh" PHẢI là ảnh dọc (portrait), tỷ lệ **4:5** (ví dụ 1080×1350px) — khớp đúng
+cách hiển thị ảnh dọc trên Facebook feed, không để Gemini tự quyết khung hình (dễ ra vuông/ngang).
+Mọi `mediaPrompt` gửi cho Gemini PHẢI mở đầu bằng 1 câu chỉ định rõ tỷ lệ này, ví dụ: "Vertical
+portrait image, aspect ratio 4:5 (1080x1350px)". Vì Gemini không phải lúc nào cũng tuân thủ đúng tỷ
+lệ yêu cầu trong prompt, hệ thống có thêm 1 lớp an toàn: sau khi Gemini tạo xong ảnh,
+`cropToAspectRatio()` trong `lib.mjs` tự crop giữa khung về đúng 4:5 trước khi dán logo và đăng bài
+(xem `daily-publish.mjs`) — nên dù Gemini lỡ trả sai tỷ lệ, ảnh đăng lên vẫn luôn đúng dọc 4:5. Chính
+vì có bước crop này, bố cục trong prompt nên đặt nội dung quan trọng (chữ, chủ thể chính) căn giữa,
+tránh sát 2 mép trái/phải, để không bị crop mất.
 
 ## Nền — chọn 1 trong 2 nhóm tuỳ tâm trạng bài, KHÔNG cố định 1 màu duy nhất
 
@@ -61,11 +74,13 @@ thường.
   góc riêng) xếp thành các nhóm có tiêu đề nhỏ phía trên mỗi nhóm, kèm tên gọi ngắn dưới mỗi ảnh. Dùng
   khi chất liệu là dạng liệt kê/so sánh nhiều lựa chọn cùng loại (ví dụ: các loại đạm, các loại sữa,
   các món nên/không nên ăn).
-- **`poster`**: 1 chủ thể lớn chiếm phần lớn khung hình (ảnh người thật do Âu Dương cung cấp riêng,
-  hoặc 1 hình minh hoạ/tượng 3D-render ấn tượng nếu không có ảnh người thật) + tiêu đề rất lớn dạng
-  chữ in hoa đậm hoặc serif thanh lịch, thường có thêm 1 dòng phụ nhỏ. Dùng cho bài mang tính sự
-  kiện/workshop/thông báo hoặc bài mang tính thương hiệu cá nhân (không dùng cho bài kiến thức thường
-  ngày).
+- **`poster`**: 1 chủ thể lớn chiếm phần lớn khung hình — hoàn toàn do AI tạo (minh hoạ nhân vật,
+  tượng/chất liệu 3D-render, hoặc vật thể biểu trưng ấn tượng), CHỌN CHỦ THỂ PHÙ HỢP VỚI NỘI DUNG bài
+  đăng (ví dụ: hình ảnh gợi giáo dục/gia đình/thành tích học tập tuỳ chủ đề) — KHÔNG dùng ảnh chụp
+  người thật, vì hệ thống chạy hoàn toàn tự động, không có cách gắn ảnh thật của Âu Dương vào từng bài.
+  Kèm tiêu đề rất lớn dạng chữ in hoa đậm hoặc serif thanh lịch, thường có thêm 1 dòng phụ nhỏ. Dùng
+  cho bài mang tính sự kiện/workshop/thông báo hoặc bài mang tính thương hiệu cá nhân (không dùng cho
+  bài kiến thức thường ngày).
 
 ## Chữ trong ảnh
 
@@ -78,6 +93,19 @@ thường.
   câu tagline ngắn) — dùng tiết chế, không lạm dụng, chỉ 1 dòng ngắn mỗi ảnh nếu có.
 - Badge dạng viên thuốc (pill) màu vàng gold, chữ nhỏ in hoa bên trong — dùng để làm nổi 1 cụm từ
   ngắn ngay dưới tiêu đề chính khi cần (không bắt buộc mỗi ảnh đều phải có).
+
+### Chữ tiếng Việt trong ảnh phải đúng dấu 100%
+
+Mọi dòng chữ tiếng Việt xuất hiện trong ảnh (tiêu đề, mục, chú thích, badge, tagline...) PHẢI được
+viết ra chính xác, đầy đủ dấu, ngay trong chính văn bản prompt gửi cho Gemini — theo kinh nghiệm thực
+tế, Gemini vẽ đúng y nguyên chữ được yêu cầu, nên prompt viết đúng dấu thì ảnh gần như luôn ra đúng
+dấu theo, và ngược lại. Vì vậy khi viết `mediaPrompt`:
+
+- Mỗi dòng chữ cần xuất hiện trên ảnh phải được trích dẫn nguyên văn (đặt trong dấu ngoặc kép), viết
+  đúng chính tả và đầy đủ dấu tiếng Việt (ă, â, ê, ô, ơ, ư, đ, và đủ 5 dấu thanh) — không rút gọn,
+  không viết tắt, không bỏ dấu để prompt ngắn gọn hơn.
+- Không tự ý dịch/diễn giải lại nội dung chữ sang cách viết khác khi đưa vào prompt — giữ nguyên y hệt
+  câu chữ đã chốt ở phần caption/tiêu đề/các mục.
 
 ## Logo — KHÔNG tự vẽ nữa
 

@@ -2,20 +2,29 @@
 //
 // Việc này làm:
 // 1. Lấy chất liệu từ ngân hàng sự thật trong Notion, ưu tiên chất liệu ít dùng nhất.
-// 2. Ghép thành 35 slot cho cả tuần (5 bài/ngày x 7 ngày = 3 bài viết + 2 clip/ngày) — mặc định
-//    luôn tính từ thứ Hai kế tiếp. Có thể ghi đè bằng biến môi trường/secret PLAN_START_DATE
-//    (dạng YYYY-MM-DD) và PLAN_NUM_DAYS (số ngày, mặc định 7) khi cần chạy tay 1 đợt bổ sung
-//    ngoài lịch bình thường (ví dụ lấp khoảng trống vài ngày còn lại của tuần hiện tại).
+// 2. Đọc database "Cấu hình nội dung tuần" trên Notion (1 dòng "Cấu hình hiện tại" Âu Dương tự sửa
+//    trước mỗi tuần) — mục tiêu/chủ đề trọng tâm, độ dài caption mong muốn, tỷ lệ Bài viết+ảnh vs
+//    Clip mỗi ngày, tông giọng nhấn mạnh thêm. Để trống bất kỳ ô nào = giữ mặc định hiện tại (3 bài
+//    viết + 2 clip/ngày, caption 300-500 chữ, văn phong mặc định). Xem loadWeeklyConfig().
+// 3. Ghép thành slot cho cả tuần (mặc định 5 bài/ngày x 7 ngày = 35 slot) — mặc định luôn tính từ
+//    thứ Hai kế tiếp. Có thể ghi đè bằng biến môi trường/secret PLAN_START_DATE (dạng YYYY-MM-DD)
+//    và PLAN_NUM_DAYS (số ngày, mặc định 7) khi cần chạy tay 1 đợt bổ sung ngoài lịch bình thường
+//    (ví dụ lấp khoảng trống vài ngày còn lại của tuần hiện tại).
 //    mỗi bài LUÔN mở đầu bằng 1 chất liệu "Thực trạng xã hội", rồi rẽ nhánh luân phiên
 //    "Triết lý/Tư duy" hoặc "Quan điểm thật", thỉnh thoảng chèn thêm 1 chất liệu "Cá nhân"
 //    làm dẫn chứng phụ (khoảng 1/5 số bài, đúng tinh thần "không quá 20%").
-// 3. Dùng Gemini viết caption nháp + prompt ảnh/clip cho từng slot, đúng văn phong Tiara Edu.
-// 4. Ghi toàn bộ 35 dòng vào database "Kế hoạch tuần" trên Notion, trạng thái "Chờ duyệt".
-// 5. Tăng "Số lần đã dùng" của các chất liệu đã dùng trong tuần này.
+// 4. Dùng Gemini viết caption nháp + prompt ảnh/clip cho từng slot, đúng văn phong Tiara Edu (có
+//    thêm định hướng/tông giọng riêng của tuần này nếu Âu Dương có điền ở bước 2).
+// 5. Ghi toàn bộ các dòng vào database "Kế hoạch tuần" trên Notion, trạng thái "Chờ duyệt".
+// 6. Tăng "Số lần đã dùng" của các chất liệu đã dùng trong tuần này.
 //
 // QUAN TRỌNG: Script này KHÔNG tạo ảnh/video thật và KHÔNG đăng bài — chỉ ra bản nháp để
 // Âu Dương duyệt trên Notion. Việc tạo media + đăng bài thật sự nằm ở daily-publish.mjs,
 // và chỉ chạy cho dòng nào đã được đổi Trạng thái thành "Đã duyệt".
+//
+// LƯU Ý VỀ TỶ LỆ BÀI VIẾT/CLIP: khung giờ đăng thật sự vẫn cố định đúng 5 lần/ngày (khớp 5 cron
+// trong .github/workflows/daily-publish.yml) — cấu hình tuần chỉ đổi được LOẠI bài ở mỗi khung giờ
+// đó, không đổi được SỐ LẦN đăng/ngày (muốn đổi số lần thật sự phải sửa thêm file workflow đó).
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -56,15 +65,20 @@ const NOTION_WEEKLY_DATA_SOURCE_ID = optionalEnv(
   "NOTION_WEEKLY_DATA_SOURCE_ID",
   "da99a41a-e869-4bdd-b53a-d486bf70c76f"
 );
+// Database "Cấu hình nội dung tuần" — 1 dòng duy nhất ("Cấu hình hiện tại") mà Âu Dương tự sửa trước
+// mỗi lần chạy tuần mới: mục tiêu/chủ đề trọng tâm, độ dài caption mong muốn, tỷ lệ Bài viết+ảnh vs
+// Clip, tông giọng nhấn mạnh thêm. Để trống bất kỳ ô nào = giữ nguyên hành vi mặc định. Xem loadWeeklyConfig().
+const NOTION_WEEKLY_CONFIG_DATA_SOURCE_ID = optionalEnv(
+  "NOTION_WEEKLY_CONFIG_DATA_SOURCE_ID",
+  "2d68bf09-2a11-4955-8f67-8b5b482270a4"
+);
 
-// Lịch mỗi ngày: giờ đăng + loại bài (3 bài viết + 2 clip/ngày như đã chốt).
-const DAILY_SLOTS = [
-  { time: "07:00", loai: "Bài viết + ảnh" },
-  { time: "11:30", loai: "Bài viết + ảnh" },
-  { time: "17:00", loai: "Clip" },
-  { time: "20:00", loai: "Bài viết + ảnh" },
-  { time: "21:30", loai: "Clip" },
-];
+// Khung giờ đăng CỐ ĐỊNH — PHẢI khớp đúng 5 cron trong .github/workflows/daily-publish.yml (07:00,
+// 11:30, 17:00, 20:00, 21:30 giờ VN). KHÔNG tự đổi được qua cấu hình tuần vì đó là hạ tầng chạy tự
+// động thật sự — muốn đổi SỐ LẦN đăng/ngày thì phải sửa thêm file workflow đó (thêm/bớt cron), không
+// chỉ riêng script này. Cấu hình tuần chỉ đổi được TỶ LỆ Bài viết+ảnh so với Clip trong đúng 5 khung
+// giờ có sẵn này.
+const FIXED_DAILY_TIMES = ["07:00", "11:30", "17:00", "20:00", "21:30"];
 
 async function main() {
   console.log("1. Đọc văn phong Tiara Edu...");
@@ -80,6 +94,13 @@ async function main() {
     console.error("Không có chất liệu 'Thực trạng xã hội' nào — đây là phần bắt buộc mở đầu mọi bài. Dừng lại, cần bổ sung Notion trước.");
     process.exit(1);
   }
+
+  console.log("2b. Đọc cấu hình nội dung tuần này (database 'Cấu hình nội dung tuần' trên Notion)...");
+  const weeklyConfig = await loadWeeklyConfig();
+  console.log(
+    `   -> Tỷ lệ: ${weeklyConfig.soBaiVietMoiNgay} Bài viết+ảnh + ${weeklyConfig.soClipMoiNgay} Clip/ngày | Độ dài caption: ${weeklyConfig.doDaiCaption || "(mặc định 300-500 chữ)"} | Mục tiêu tuần: ${weeklyConfig.mucTieu || "(không có, xoay vòng chất liệu bình thường)"} | Tông giọng thêm: ${weeklyConfig.tongGiong || "(không có, giữ văn phong mặc định)"}`
+  );
+  const dailySlotDefs = buildDailySlots(weeklyConfig.soBaiVietMoiNgay, weeklyConfig.soClipMoiNgay);
 
   // Cho phép ghi đè ngày bắt đầu + số ngày qua biến môi trường (dùng khi cần chạy tay 1 đợt
   // "bổ sung" ngoài lịch bình thường — ví dụ lấp khoảng trống vài ngày còn lại của tuần hiện tại
@@ -100,7 +121,7 @@ async function main() {
     date.setDate(date.getDate() + day);
     const dateStr = isoDateVietnam(date);
 
-    for (const slotDef of DAILY_SLOTS) {
+    for (const slotDef of dailySlotDefs) {
       const thucTrangFact = pickFromPool(pools.thucTrang, usedFactPageIds);
       const branchPool = globalIndex % 2 === 0 ? pools.trietLy : pools.quanDiem;
       const branchLabel = globalIndex % 2 === 0 ? "Triết lý/Tư duy" : "Quan điểm thật";
@@ -141,7 +162,7 @@ async function main() {
   console.log(`4. Viết caption + nội dung ảnh/clip cho ${slots.length} bài bằng Gemini (có thể mất vài phút)...`);
   let done = 0;
   for (const slot of slots) {
-    const draft = await draftSlotContent(slot, styleGuide, imageStyleGuide);
+    const draft = await draftSlotContent(slot, styleGuide, imageStyleGuide, weeklyConfig);
     slot.caption = draft.caption;
     slot.mediaPrompt = draft.mediaPrompt;
     slot.visualStyle = draft.visualStyle;
@@ -163,6 +184,71 @@ async function main() {
   console.log(
     `Hoàn tất. Đã tạo ${slots.length} dòng "Chờ duyệt" trong database Kế hoạch tuần — vào Notion để đọc, sửa, và đổi Trạng thái thành "Đã duyệt" cho từng dòng muốn cho đăng.`
   );
+}
+
+// Đọc dòng "Cấu hình hiện tại" trong database "Cấu hình nội dung tuần" trên Notion — Âu Dương tự sửa
+// trực tiếp trước mỗi lần chạy tuần mới. Bất kỳ ô nào để trống (hoặc cả database lỗi/không đọc được)
+// đều rơi về giá trị mặc định hiện tại, KHÔNG bao giờ làm dừng cả quá trình lên kế hoạch tuần vì đây
+// chỉ là cấu hình tham khảo thêm, không phải chất liệu bắt buộc.
+async function loadWeeklyConfig() {
+  const defaults = {
+    mucTieu: "",
+    doDaiCaption: "",
+    soBaiVietMoiNgay: 3,
+    soClipMoiNgay: 2,
+    tongGiong: "",
+  };
+  try {
+    const data = await notionQueryDataSource(NOTION_WEEKLY_CONFIG_DATA_SOURCE_ID, { page_size: 1 });
+    const page = (data.results || [])[0];
+    if (!page) {
+      console.log('   -> Không tìm thấy dòng cấu hình nào trong database "Cấu hình nội dung tuần" — dùng mặc định.');
+      return defaults;
+    }
+    const props = page.properties;
+    const soBaiVietMoiNgay = getNumber(props["Số Bài viết + ảnh mỗi ngày"]);
+    const soClipMoiNgay = getNumber(props["Số Clip mỗi ngày"]);
+    // Cả 2 ô số đều = 0 (rỗng) nghĩa là Âu Dương chưa đụng tới — dùng mặc định 3+2. Nếu chỉ 1 trong 2
+    // ô = 0 thì coi là cố ý (ví dụ muốn 0 Clip tuần này), vẫn tôn trọng giá trị đó.
+    const dungMacDinhTyLe = soBaiVietMoiNgay === 0 && soClipMoiNgay === 0;
+    return {
+      mucTieu: getRichText(props["Mục tiêu / chủ đề trọng tâm tuần này"]) || defaults.mucTieu,
+      doDaiCaption: getRichText(props["Độ dài caption mong muốn"]) || defaults.doDaiCaption,
+      soBaiVietMoiNgay: dungMacDinhTyLe ? defaults.soBaiVietMoiNgay : soBaiVietMoiNgay,
+      soClipMoiNgay: dungMacDinhTyLe ? defaults.soClipMoiNgay : soClipMoiNgay,
+      tongGiong: getRichText(props["Tông giọng / phong cách nhấn mạnh"]) || defaults.tongGiong,
+    };
+  } catch (err) {
+    console.warn(`   -> Không đọc được database "Cấu hình nội dung tuần" (${err.message}), dùng mặc định.`);
+    return defaults;
+  }
+}
+
+// Gán loại bài (Bài viết + ảnh / Clip) cho đúng 5 khung giờ CỐ ĐỊNH (FIXED_DAILY_TIMES), theo tỷ lệ
+// đã cấu hình — rải đều bằng thuật toán kiểu Bresenham (không dồn cùng loại liền nhau khi có thể).
+// LƯU Ý: khung giờ KHÔNG đổi được vì phải khớp đúng cron thật trong daily-publish.yml — chỉ tỷ lệ
+// loại bài trong 5 khung đó là đổi được. Nếu tổng số bạn nhập ≠ 5, tự động co giãn tỷ lệ về đúng tổng
+// 5 (giữ đúng tỷ lệ tương đối) và cảnh báo rõ, để không tạo ra dòng nào không bao giờ có cron chạy tới.
+function buildDailySlots(numBaiVietMoiNgay, numClipMoiNgay) {
+  let numBai = numBaiVietMoiNgay;
+  let numClip = numClipMoiNgay;
+  const total = numBai + numClip;
+  if (total !== FIXED_DAILY_TIMES.length) {
+    console.warn(
+      `   -> CẢNH BÁO: cấu hình tuần đặt ${numBai} Bài viết+ảnh + ${numClip} Clip = ${total} bài/ngày, nhưng daily-publish.yml chỉ chạy đúng ${FIXED_DAILY_TIMES.length} lần/ngày cố định (${FIXED_DAILY_TIMES.join(", ")}). Tự động co giãn tỷ lệ về đúng tổng ${FIXED_DAILY_TIMES.length} bài/ngày để không có dòng nào bị bỏ quên (không bao giờ có cron đăng). Muốn đổi SỐ LẦN đăng/ngày thật sự thì cần sửa thêm cron trong .github/workflows/daily-publish.yml — báo Claude nếu muốn làm việc đó.`
+    );
+    const ratio = total > 0 ? numClip / total : numClip > 0 ? 1 : 0;
+    numClip = Math.round(FIXED_DAILY_TIMES.length * ratio);
+    numBai = FIXED_DAILY_TIMES.length - numClip;
+  }
+  const slots = [];
+  let clipSoFar = 0;
+  for (let i = 0; i < FIXED_DAILY_TIMES.length; i++) {
+    const shouldBeClip = Math.floor(((i + 1) * numClip) / FIXED_DAILY_TIMES.length) > clipSoFar;
+    if (shouldBeClip) clipSoFar++;
+    slots.push({ time: FIXED_DAILY_TIMES[i], loai: shouldBeClip ? "Clip" : "Bài viết + ảnh" });
+  }
+  return slots;
 }
 
 function getWeekStart(now) {
@@ -248,23 +334,43 @@ function performanceNote(fact) {
   return `Ghi chú hiệu quả: chất liệu này đã ghi nhận trung bình ${fact.diemHieuQua.toFixed(1)} lượt click vào link/bài trong các bài trước — cân nhắc khai thác tiếp góc độ đã chứng minh hiệu quả này, có thể xoay sang 1 khía cạnh/ví dụ khác để không lặp lại y nguyên bài cũ.`;
 }
 
-async function draftSlotContent(slot, styleGuide, imageStyleGuide) {
+async function draftSlotContent(slot, styleGuide, imageStyleGuide, weeklyConfig) {
   const isClip = slot.loai === "Clip";
+  const captionLengthInstruction = (weeklyConfig && weeklyConfig.doDaiCaption) || "300-500 chữ";
   const prompt = `Bạn đang viết 1 bài đăng Facebook cho trang công ty Tiara Edu. Bắt buộc viết đúng văn phong dưới đây, đúng cấu trúc, không viết theo giọng "AI/copywriter" thông thường.
 
 === VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
 ${styleGuide}
-
+${
+  weeklyConfig && weeklyConfig.mucTieu
+    ? `
+=== ĐỊNH HƯỚNG RIÊNG CHO TUẦN NÀY (do Âu Dương đặt ra, ƯU TIÊN bám sát định hướng này khi phù hợp với chất liệu bên dưới — nhưng vẫn phải dùng đúng chất liệu đã chọn, không tự bịa nội dung ngoài chất liệu) ===
+${weeklyConfig.mucTieu}
+`
+    : ""
+}${
+  weeklyConfig && weeklyConfig.tongGiong
+    ? `
+=== NHẤN MẠNH THÊM VỀ TÔNG GIỌNG CHO TUẦN NÀY (bổ sung thêm cho văn phong gốc ở trên, KHÔNG thay thế các quy tắc bắt buộc như ẩn danh hoá chất liệu cá nhân) ===
+${weeklyConfig.tongGiong}
+`
+    : ""
+}
+=== PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH (bắt buộc tuân theo khi viết ${isClip ? "imagePrompt (ảnh nền clip)" : "mediaPrompt"} bên dưới, để giữ đúng 1 bộ nhận diện thương hiệu xuyên suốt cả ảnh Bài viết lẫn ảnh nền Clip) ===
+${imageStyleGuide}
 ${
   isClip
-    ? ""
-    : `=== PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH (bắt buộc tuân theo khi viết mediaPrompt bên dưới) ===
-${imageStyleGuide}
-`
+    ? `
+LƯU Ý RIÊNG CHO ẢNH NỀN CLIP (imagePrompt): đây là ảnh NỀN phía sau thẻ chữ, sẽ bị làm mờ/tối bớt và
+bị thẻ chữ phủ gần hết khung hình — nên CHỈ áp dụng đúng tông màu (nhóm nền tối jewel-tone hoặc sáng
+marble/cream, tuỳ mood bài) và ánh sáng/chiều sâu 3D nêu ở trên để nhất quán với ảnh Bài viết + ảnh.
+KHÔNG áp dụng 3 kiểu bố cục checklist/grid/poster (ảnh nền clip không có bố cục kiểu đó), và tuyệt đối
+KHÔNG render bất kỳ chữ nào trong ảnh nền này (chữ do hệ thống tự vẽ đè lên sau bằng ffmpeg).`
+    : ""
 }
 
 === CHẤT LIỆU CHO BÀI NÀY ===
-Định dạng bài: ${isClip ? "Clip ngắn dạng THẺ CHỮ (checklist card chạy trên màn hình, kiểu Reels đang hot: tiêu đề bắt mắt + vài ý gạch đầu dòng có dấu ✓, xem chi tiết bên dưới) — caption Facebook đi kèm ngắn gọn, súc tích, vì nội dung chính nằm trên thẻ chữ" : "Bài viết + ảnh minh hoạ (caption đầy đủ 300-500 chữ)"}
+Định dạng bài: ${isClip ? "Clip ngắn dạng THẺ CHỮ (checklist card chạy trên màn hình, kiểu Reels đang hot: tiêu đề bắt mắt + vài ý gạch đầu dòng có dấu ✓, xem chi tiết bên dưới) — caption Facebook đi kèm ngắn gọn, súc tích, vì nội dung chính nằm trên thẻ chữ" : `Bài viết + ảnh minh hoạ (caption đầy đủ ${captionLengthInstruction})`}
 
 1) Thực trạng xã hội (BẮT BUỘC mở đầu):
 Chủ đề: ${slot.thucTrangFact.title}
@@ -287,12 +393,12 @@ ${
 
 ${
   isClip
-    ? `Vì đây là bài đăng kèm CLIP dạng thẻ chữ, hãy viết caption ngắn hơn (80-150 chữ) nhưng vẫn giữ đúng cấu trúc và nhịp câu, coi như caption bổ sung cho nội dung đã có sẵn trên thẻ chữ (không lặp lại y nguyên).
+    ? `Vì đây là bài đăng kèm CLIP dạng thẻ chữ, hãy viết caption ĐẦY ĐỦ (${captionLengthInstruction}, giống độ dài caption của "Bài viết + ảnh" tuần này) — viết lại TRỌN VẸN toàn bộ nội dung mà thẻ chữ định truyền tải, không chỉ tóm tắt/bổ sung ngắn như trước nữa. Lý do: nếu bạn viết NHIỀU HƠN 3 cardItems (xem hướng dẫn "QUY CÁCH THẺ CHỮ" bên dưới), thẻ chữ trên clip CHỈ hiển thị được đúng 3 ý đầu tiên (thêm 1 slide ngắn cuối clip mời xem tiếp caption), các ý còn lại KHÔNG hiện trên clip — nên caption LUÔN phải là nơi người xem đọc được đầy đủ nội dung. Nếu rơi vào trường hợp này (viết hơn 3 cardItems), CÂU MỞ ĐẦU của caption BẮT BUỘC phải là 1 câu gợi tò mò nhắc tới ý CUỐI CÙNG (ý chắc chắn không hiện trên thẻ chữ), ví dụ dạng "Phần quan trọng nhất là ý cuối cùng: [gợi mở ngắn, đừng tiết lộ hết]..." — để kéo người xem clip bấm vào đọc hết caption tìm phần còn thiếu.
 
 === QUY CÁCH THẺ CHỮ (bắt buộc, tham khảo đúng dạng "checklist card" đang hot trên Reels giáo dục) ===
-Thẻ gồm: 1 tiêu đề ngắn gọn, bắt mắt (dạng "X điều/mốc/dấu hiệu... cần biết") + 3-5 ý, mỗi ý có 1 dòng tiêu đề ngắn (kèm dấu ✓ ở đầu, dưới 8-10 chữ) và 1 dòng giải thích ngắn bên dưới (1 câu, dưới 20 chữ) — càng ngắn gọn, dễ đọc lướt càng tốt, KHÔNG viết đoạn văn dài trên thẻ (đoạn văn dài để dành cho caption). Có thể có thêm 1 dòng ghi chú/đúc kết ngắn ở cuối thẻ (không bắt buộc).${
+Thẻ gồm: 1 tiêu đề ngắn gọn, bắt mắt (dạng "X điều/mốc/dấu hiệu... cần biết") + 3-5 ý (tối đa 7 nếu chất liệu thực sự cần), mỗi ý có 1 dòng tiêu đề ngắn (kèm dấu ✓ ở đầu, dưới 8-10 chữ) và 1 dòng giải thích ngắn bên dưới (1 câu, dưới 20 chữ) — càng ngắn gọn, dễ đọc lướt càng tốt, KHÔNG viết đoạn văn dài trên thẻ (đoạn văn dài để dành cho caption). LƯU Ý QUAN TRỌNG: thẻ chữ trên clip CHỈ hiển thị được TỐI ĐA 3 mục — nếu viết hơn 3 cardItems, hệ thống tự giữ 3 mục ĐẦU và cắt các mục còn lại (chỉ còn trong caption), nên chỉ viết hơn 3 mục khi chất liệu thực sự cần, và BẮT BUỘC sắp xếp thứ tự các ý từ GỢI TÒ MÒ/hấp dẫn nhất lên trước, chi tiết/kết luận để cuối — vài ý đầu cần đủ hấp dẫn để giữ chân người xem dù không thấy hết trên thẻ. TUYỆT ĐỐI KHÔNG dùng emoji trong cardTitle/cardItems/cardNote (khác với caption thì dùng emoji thoải mái) — chữ trên thẻ do ffmpeg tự vẽ bằng font chữ thường, không hiển thị được emoji, sẽ ra ô vuông trống rất xấu. Có thể có thêm 1 dòng ghi chú/đúc kết ngắn ở cuối thẻ (không bắt buộc — LƯU Ý ghi chú này chỉ hiện khi thẻ có tối đa 3 mục và không bị cắt, nếu nội dung dài hơn 3 mục thì ghi chú sẽ không hiển thị, nhường chỗ cho slide mời đọc caption).${
         slot.hasVoiceover
-          ? "\n\nSlot này thuộc nhóm CÓ GIỌNG ĐỌC THẬT — cần thêm 1 kịch bản lồng tiếng (voiceoverScript): viết lại đúng nội dung thẻ chữ ở trên thành 1 đoạn văn nói tự nhiên (khoảng 60-110 chữ, ~20-35 giây khi đọc), giọng gần gũi như đang giải thích trực tiếp cho phụ huynh nghe, KHÔNG đọc máy móc từng gạch đầu dòng, không có hashtag."
+          ? "\n\nSlot này thuộc nhóm CÓ GIỌNG ĐỌC THẬT — cần thêm 1 kịch bản lồng tiếng (voiceoverScript). QUAN TRỌNG: TOÀN BỘ clip (kể cả loại có giọng đọc) đều giới hạn tối đa 10 giây, nên voiceoverScript PHẢI RẤT NGẮN GỌN: khoảng 20-28 chữ (~7-9 giây khi đọc với tốc độ nói tự nhiên) — viết lại đúng phần cốt lõi nhất của nội dung thẻ chữ ở trên, giọng gần gũi như đang giải thích trực tiếp cho phụ huynh nghe, KHÔNG đọc máy móc từng gạch đầu dòng, không có hashtag. Nếu bạn viết NHIỀU HƠN 3 cardItems: giọng đọc CHỈ được kể đúng 3 ý ĐẦU TIÊN hiện trên thẻ (không nhắc tới ý thứ 4 trở đi, vì màn hình lúc đó đã chuyển sang slide mời đọc caption rồi, nhắc tới sẽ bị lệch hình-tiếng) — nếu còn đủ trong giới hạn 20-28 chữ thì kết bằng 1 câu mời cực ngắn kiểu \"còn nữa, xem caption nhé\", không bắt buộc nếu đã đủ chữ. Nếu chỉ viết tối đa 3 cardItems (không bị cắt) thì kể đúng nội dung 3 ý đó trong đúng giới hạn 20-28 chữ, không cần câu mời."
           : "\n\nSlot này KHÔNG có giọng đọc thật (chạy chữ + nhạc nền không lời) — vẫn viết trường voiceoverScript nhưng có thể để ngắn gọn, không dùng đến khi đăng."
       }`
     : ""
@@ -313,7 +419,7 @@ Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùn
   "imagePrompt": "một prompt tiếng Anh (3-5 câu) cho ẢNH NỀN minh hoạ phía sau thẻ chữ (thẻ chữ sẽ phủ gần hết khung hình và ảnh nền sẽ bị làm mờ/tối bớt tự động, nên ảnh nền chỉ cần đúng tông ấm áp sang trọng, không cần chi tiết phức tạp) — tuyệt đối KHÔNG có chữ trong ảnh, KHÔNG có khuôn mặt người thật cụ thể, KHÔNG vẽ logo/vương miện gì cả"`
       : `"visualStyle": "một trong 3 giá trị: checklist | grid | poster — chọn đúng theo hướng dẫn ở phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH phía trên, dựa vào chất liệu bài này",
   "importantAnnouncement": true hoặc false (true nếu nội dung mang tính thông báo/con số đặc biệt gây chú ý mạnh, nên dùng nền đậm/tương phản mạnh hơn để nhấn mạnh thay vì màu mặc định),
-  "mediaPrompt": "một prompt HOÀN CHỈNH bằng tiếng Anh (5-9 câu) để tạo ảnh bằng AI, tự viết theo ĐÚNG visualStyle vừa chọn và ĐÚNG mọi quy tắc trong phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH ở trên (nền, ánh sáng 3D, bố cục, phông chữ). PHẢI ghi rõ trong prompt: nguyên văn mọi dòng chữ tiếng Việt cần render trên ảnh (tiêu đề, các mục, chú thích — đúng dấu). BẮT BUỘC ghi rõ trong prompt: chừa trống 1 khoảng nhỏ sạch sẽ ở góc dưới bên trái ảnh (khoảng 18% chiều rộng, không đặt chữ hay chi tiết đồ hoạ nào đè lên đó) — TUYỆT ĐỐI KHÔNG tự vẽ logo, vương miện, hay chữ 'Tiara'/'Tiara Edu' dưới bất kỳ hình thức nào trong ảnh, vì hệ thống sẽ tự dán logo thật vào đúng vị trí đó sau khi tạo ảnh xong."`
+  "mediaPrompt": "một prompt HOÀN CHỈNH bằng tiếng Anh (6-10 câu) để tạo ảnh bằng AI, tự viết theo ĐÚNG visualStyle vừa chọn và ĐÚNG mọi quy tắc trong phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH ở trên (tỷ lệ khung hình, nền, ánh sáng 3D, bố cục, phông chữ). BẮT BUỘC câu đầu tiên của prompt phải chỉ định tỷ lệ khung hình: 'Vertical portrait image, aspect ratio 4:5 (1080x1350px)', và bố cục căn giữa nội dung quan trọng, tránh sát 2 mép trái/phải. PHẢI ghi rõ trong prompt: trích dẫn nguyên văn (trong dấu ngoặc kép) từng dòng chữ tiếng Việt cần render trên ảnh (tiêu đề, các mục, chú thích), viết đúng chính tả và ĐẦY ĐỦ dấu tiếng Việt, không rút gọn hay bỏ dấu. BẮT BUỘC ghi rõ trong prompt: chừa trống 1 khoảng nhỏ sạch sẽ ở góc dưới bên trái ảnh (khoảng 18% chiều rộng, không đặt chữ hay chi tiết đồ hoạ nào đè lên đó) — TUYỆT ĐỐI KHÔNG tự vẽ logo, vương miện, hay chữ 'Tiara'/'Tiara Edu' dưới bất kỳ hình thức nào trong ảnh, vì hệ thống sẽ tự dán logo thật vào đúng vị trí đó sau khi tạo ảnh xong."`
   }
 }`;
 
