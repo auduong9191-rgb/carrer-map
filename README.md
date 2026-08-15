@@ -121,5 +121,5 @@ Model mặc định đặt trong `scripts/lib.mjs`: `gemini-3.6-flash` (văn b�
 
 **Ghi chú quan trọng (8/2026):** Google đổi tên/API model Gemini khá thường xuyên và đôi khi khai tử rất gấp (Imagen — model tạo ảnh cũ — bị ngừng hẳn chỉ vài ngày sau khi có thông báo). Bản này đã cập nhật sang model mới nhất tại thời điểm build, nhưng nếu vài tháng sau `daily-publish` báo lỗi dạng "model ... is no longer available" hoặc HTTP 404, đây gần như chắc chắn là do Google đổi model — không phải lỗi cấu hình. Cách sửa nhanh nhất: đổi giá trị secret tương ứng theo tên model mới nhất, không cần sửa code.
 
-*(Ghi chú: hàm `geminiGenerateVideo` — gọi model Veo để tạo video AI thật — vẫn còn trong `scripts/lib.mjs` nhưng KHÔNG còn được dùng ở đâu nữa từ khi đổi Clip sang dạng "chạy chữ" ở trên; giữ lại phòng khi sau này muốn quay lại hướng video AI thật.)*
+*(Ghi chú: hàm `geminiGenerateVideo` gọi model Veo để tạo video AI thật đã được gỡ khỏi `scripts/lib.mjs` (15/8) vì không còn dùng ở đâu từ khi đổi Clip sang dạng "chạy chữ" ở trên. Nếu sau này muốn quay lại hướng video AI thật, cần viết lại hàm này — xem lịch sử git hoặc bản README cũ để tham khảo.)*
 

@@ -177,7 +177,6 @@ export function getDateStart(prop) {
 // nhật lại giá trị mặc định dưới đây HOẶC set biến môi trường/secret cùng tên đè lên mà không cần sửa code.
 export const GEMINI_TEXT_MODEL = optionalEnv("GEMINI_TEXT_MODEL", "gemini-3.6-flash");
 export const GEMINI_IMAGE_MODEL = optionalEnv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image");
-export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.1-generate-preview");
 export const GEMINI_TTS_MODEL = optionalEnv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts");
 export const GEMINI_TTS_VOICE = optionalEnv("GEMINI_TTS_VOICE", "Kore");
 
@@ -284,60 +283,6 @@ export async function downloadImageBuffer(imageUrl) {
   const buffer = Buffer.from(arrayBuffer);
   if (buffer.length < 2000) throw new Error("File ảnh quá nhỏ, có thể là ảnh lỗi/placeholder");
   return buffer;
-}
-
-// Veo chạy dạng long-running operation: gọi predictLongRunning -> poll operation -> tải video.
-// LƯU Ý: đây là phần dễ lỗi thời nhất nếu Google đổi format API Veo — nếu script báo lỗi ở bước
-// này, hãy kiểm tra tài liệu mới nhất tại https://ai.google.dev/gemini-api/docs/video và sửa lại
-// hàm này cho khớp field name mới.
-export async function geminiGenerateVideo(prompt, { pollIntervalMs = 10000, maxWaitMs = 6 * 60 * 1000 } = {}) {
-  const apiKey = requireEnv("GEMINI_API_KEY");
-  const startRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_VIDEO_MODEL}:predictLongRunning`,
-    {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ instances: [{ prompt }], parameters: { aspectRatio: "9:16" } }),
-    }
-  );
-  const startData = await expectOk(startRes, "Gemini Veo predictLongRunning");
-  const opName = startData?.name;
-  if (!opName) throw new Error("Không nhận được operation name từ Veo. Response: " + JSON.stringify(startData).slice(0, 500));
-
-  const deadline = Date.now() + maxWaitMs;
-  let opData = startData;
-  while (!opData?.done) {
-    if (Date.now() > deadline) {
-      throw new Error(`Veo chạy quá lâu (>${Math.round(maxWaitMs / 1000)}s) mà chưa xong, dừng lại. Operation: ${opName}`);
-    }
-    await new Promise((r) => setTimeout(r, pollIntervalMs));
-    const pollRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/${opName}?key=${apiKey}`);
-    opData = await expectOk(pollRes, "Gemini Veo poll operation");
-  }
-
-  if (opData.error) {
-    throw new Error("Veo trả về lỗi: " + JSON.stringify(opData.error).slice(0, 500));
-  }
-
-  // Thử nhiều field name khả dĩ vì Google có thể đổi cấu trúc theo thời gian.
-  const response = opData.response || {};
-  const sample =
-    response?.generateVideoResponse?.generatedSamples?.[0]?.video ||
-    response?.predictions?.[0]?.video ||
-    response?.videos?.[0];
-  const videoUri = sample?.uri || sample?.videoUri;
-  const base64 = sample?.bytesBase64Encoded;
-
-  if (base64) {
-    return Buffer.from(base64, "base64");
-  }
-  if (videoUri) {
-    const fileRes = await fetch(videoUri.includes("key=") ? videoUri : `${videoUri}${videoUri.includes("?") ? "&" : "?"}key=${apiKey}`);
-    if (!fileRes.ok) throw new Error(`Tải video Veo thất bại (HTTP ${fileRes.status})`);
-    const arrBuf = await fileRes.arrayBuffer();
-    return Buffer.from(arrBuf);
-  }
-  throw new Error("Không tìm thấy video trong response Veo. Response: " + JSON.stringify(opData).slice(0, 500));
 }
 
 // ==================== GOOGLE TRENDS ====================
