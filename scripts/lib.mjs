@@ -127,8 +127,16 @@ export async function notionUpdatePage(pageId, properties) {
 export function notionTitleProp(text) {
   return { title: [{ type: "text", text: { content: text } }] };
 }
-export function notionRichTextProp(text) {
-  return { rich_text: [{ type: "text", text: { content: String(text || "").slice(0, 1900) } }] };
+// Notion giới hạn mỗi object rich_text tối đa 2000 ký tự — với nội dung dài (ví dụ cột "Prompt
+// ảnh/clip" của Clip giờ gộp cả thẻ chữ + kịch bản giọng đọc + prompt ảnh) cần chia thành nhiều
+// object nối tiếp trong cùng mảng rich_text thay vì cắt cụt mất phần cuối như trước.
+export function notionRichTextProp(text, { maxTotalChars = 10000 } = {}) {
+  const full = String(text || "").slice(0, maxTotalChars);
+  const CHUNK = 1900;
+  const chunks = [];
+  for (let i = 0; i < full.length; i += CHUNK) chunks.push(full.slice(i, i + CHUNK));
+  if (chunks.length === 0) chunks.push("");
+  return { rich_text: chunks.map((c) => ({ type: "text", text: { content: c } })) };
 }
 export function notionSelectProp(name) {
   return name ? { select: { name } } : { select: null };
@@ -170,6 +178,8 @@ export function getDateStart(prop) {
 export const GEMINI_TEXT_MODEL = optionalEnv("GEMINI_TEXT_MODEL", "gemini-3.6-flash");
 export const GEMINI_IMAGE_MODEL = optionalEnv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image");
 export const GEMINI_VIDEO_MODEL = optionalEnv("GEMINI_VIDEO_MODEL", "veo-3.1-generate-preview");
+export const GEMINI_TTS_MODEL = optionalEnv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts");
+export const GEMINI_TTS_VOICE = optionalEnv("GEMINI_TTS_VOICE", "Kore");
 
 export async function geminiGenerateText(prompt, { useSearchGrounding = false } = {}) {
   const apiKey = requireEnv("GEMINI_API_KEY");
@@ -284,6 +294,518 @@ export async function geminiGenerateVideo(prompt, { pollIntervalMs = 10000, maxW
     return Buffer.from(arrBuf);
   }
   throw new Error("Không tìm thấy video trong response Veo. Response: " + JSON.stringify(opData).slice(0, 500));
+}
+
+// ==================== GOOGLE TRENDS ====================
+// Google Trends KHÔNG có API chính thức có key — dùng RSS feed công khai (không cần đăng ký gì).
+// LƯU Ý: đây là endpoint KHÔNG chính thức, Google có thể đổi đường dẫn/định dạng theo thời gian
+// (tương tự lưu ý về model Gemini ở trên). Nếu hàm này liên tục trả về mảng rỗng hoặc lỗi, thử tìm
+// lại URL RSS "Trending now" mới nhất cho Việt Nam (tìm "google trends rss feed" + geo=VN), hoặc bỏ
+// qua bước này — research-listen.mjs vẫn chạy tiếp bình thường nếu Google Trends lỗi.
+export async function fetchGoogleTrendsVN({ maxTopics = 20 } = {}) {
+  const urls = [
+    "https://trends.google.com/trending/rss?geo=VN",
+    "https://trends.google.com/trends/trendingsearches/daily/rss?geo=VN",
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; TiaraEduBot/1.0)" } });
+      if (!res.ok) continue;
+      const xml = await res.text();
+      const titles = [...xml.matchAll(/<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/g)]
+        .map((m) => m[1].trim())
+        .filter((t) => t && !/search trends|daily search|trending now/i.test(t));
+      if (titles.length > 0) return titles.slice(0, maxTopics);
+    } catch (err) {
+      console.warn(`   (Google Trends RSS lỗi ở ${url}: ${err.message})`);
+    }
+  }
+  return [];
+}
+
+// ==================== GEMINI TEXT-TO-SPEECH (giọng đọc tiếng Việt) ====================
+// Chỉ dùng cho 1 số ít Clip/tuần (xem VOICEOVER_CLIPS_PER_WEEK trong weekly-plan.mjs) — phần lớn
+// Clip là "chạy chữ" thuần, không có giọng đọc, xem composeClipVideo bên dưới.
+// Gemini TTS trả về audio thô dạng PCM 16-bit, mono, 24kHz, KHÔNG có header WAV — phải tự bọc
+// header WAV trước khi ffmpeg dùng được (xem pcmToWav). Không có mốc thời gian theo từ trong response.
+export async function geminiGenerateSpeechWav(text, { voiceName = GEMINI_TTS_VOICE } = {}) {
+  const apiKey = requireEnv("GEMINI_API_KEY");
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent`,
+    {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+        },
+      }),
+    }
+  );
+  const data = await expectOk(res, "Gemini TTS generateContent");
+  const part = data?.candidates?.[0]?.content?.parts?.[0];
+  const base64 = part?.inlineData?.data;
+  if (!base64) {
+    throw new Error("Gemini TTS không trả về audio. Response: " + JSON.stringify(data).slice(0, 500));
+  }
+  const pcm = Buffer.from(base64, "base64");
+  return pcmToWav(pcm, { sampleRate: 24000, numChannels: 1, bitsPerSample: 16 });
+}
+
+function pcmToWav(pcmBuffer, { sampleRate, numChannels, bitsPerSample }) {
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return Buffer.concat([header, pcmBuffer]);
+}
+
+// ==================== ĐỊNH DẠNG "CLIP CHẠY CHỮ" LƯU TRONG NOTION ====================
+// Với slot "Clip", cột "Prompt ảnh/clip" trên Notion lưu TOÀN BỘ nội dung thẻ chữ + prompt ảnh nền
+// gộp trong 1 ô rich text theo định dạng có nhãn dưới đây (KHÔNG dùng JSON để Âu Dương vẫn đọc/sửa
+// trực tiếp được như văn bản thường khi duyệt trên Notion).
+const CLIP_MARK_TITLE = "[TIÊU ĐỀ THẺ]";
+const CLIP_MARK_ITEMS = "[DANH SÁCH Ý]";
+const CLIP_MARK_NOTE = "[GHI CHÚ CUỐI]";
+const CLIP_MARK_IMPORTANT = "[NHẤN MẠNH]";
+const CLIP_MARK_HAS_VOICE = "[CÓ GIỌNG ĐỌC]";
+const CLIP_MARK_VOICE_SCRIPT = "[KỊCH BẢN GIỌNG ĐỌC]";
+const CLIP_MARK_IMAGE = "[ẢNH NỀN]";
+const CLIP_MARKERS_ORDER = [
+  CLIP_MARK_TITLE,
+  CLIP_MARK_ITEMS,
+  CLIP_MARK_NOTE,
+  CLIP_MARK_IMPORTANT,
+  CLIP_MARK_HAS_VOICE,
+  CLIP_MARK_VOICE_SCRIPT,
+  CLIP_MARK_IMAGE,
+];
+
+export function buildClipSpecText({
+  cardTitle,
+  cardItems,
+  cardNote,
+  importantAnnouncement,
+  hasVoiceover,
+  voiceoverScript,
+  imagePrompt,
+}) {
+  const itemsText = (cardItems || [])
+    .map((it, i) => `${i + 1}. ${it.heading}\n${it.detail}`)
+    .join("\n");
+  return [
+    CLIP_MARK_TITLE, cardTitle || "",
+    "", CLIP_MARK_ITEMS, itemsText,
+    "", CLIP_MARK_NOTE, cardNote || "",
+    "", CLIP_MARK_IMPORTANT, importantAnnouncement ? "true" : "false",
+    "", CLIP_MARK_HAS_VOICE, hasVoiceover ? "true" : "false",
+    "", CLIP_MARK_VOICE_SCRIPT, voiceoverScript || "",
+    "", CLIP_MARK_IMAGE, imagePrompt || "",
+  ].join("\n");
+}
+
+// Cắt 1 đoạn text đã ghép sẵn thành phần nằm giữa 2 nhãn (marker) liên tiếp trong CLIP_MARKERS_ORDER.
+function sliceBetweenMarkers(raw, marker) {
+  const startIdx = raw.indexOf(marker);
+  if (startIdx === -1) return "";
+  const afterMarker = startIdx + marker.length;
+  let endIdx = raw.length;
+  for (const m of CLIP_MARKERS_ORDER) {
+    if (m === marker) continue;
+    const idx = raw.indexOf(m, afterMarker);
+    if (idx !== -1 && idx < endIdx) endIdx = idx;
+  }
+  return raw.slice(afterMarker, endIdx).trim();
+}
+
+export function parseClipSpec(text) {
+  const raw = String(text || "");
+  const itemsBlock = sliceBetweenMarkers(raw, CLIP_MARK_ITEMS);
+  const cardItems = [];
+  if (itemsBlock) {
+    const chunks = itemsBlock.split(/\n(?=\d+\.\s)/); // tách theo mỗi dòng bắt đầu bằng "1. ", "2. "...
+    for (const chunk of chunks) {
+      const m = chunk.match(/^\d+\.\s*(.+?)\n([\s\S]*)$/);
+      if (m) {
+        cardItems.push({ heading: m[1].trim(), detail: m[2].trim() });
+      } else if (chunk.trim()) {
+        cardItems.push({ heading: chunk.replace(/^\d+\.\s*/, "").trim(), detail: "" });
+      }
+    }
+  }
+  return {
+    cardTitle: sliceBetweenMarkers(raw, CLIP_MARK_TITLE),
+    cardItems,
+    cardNote: sliceBetweenMarkers(raw, CLIP_MARK_NOTE),
+    importantAnnouncement: sliceBetweenMarkers(raw, CLIP_MARK_IMPORTANT) === "true",
+    hasVoiceover: sliceBetweenMarkers(raw, CLIP_MARK_HAS_VOICE) === "true",
+    voiceoverScript: sliceBetweenMarkers(raw, CLIP_MARK_VOICE_SCRIPT),
+    imagePrompt: sliceBetweenMarkers(raw, CLIP_MARK_IMAGE),
+  };
+}
+
+// ==================== DỰNG "CLIP CHẠY CHỮ" (ffmpeg) ====================
+// Ghép 1 ảnh nền AI (mờ nhẹ + zoom chậm kiểu Ken Burns) + 1 thẻ chữ dạng checklist (đúng bảng màu
+// Tiara Edu, tự xuống dòng) + nhạc nền không lời (+ giọng đọc thật nếu hasVoiceover) thành video dọc
+// 1080x1920 để đăng dạng Clip. Cần ffmpeg + ffprobe có sẵn (GitHub Actions ubuntu-latest có sẵn) và
+// 1 font hỗ trợ dấu tiếng Việt (cài qua apt gói fonts-noto-core trong daily-publish.yml).
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, writeFile, readFile, rm, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const execFileAsync = promisify(execFile);
+
+const CLIP_FONT_BOLD_PATH = optionalEnv("CLIP_FONT_BOLD_PATH", "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf");
+const CLIP_FONT_REGULAR_PATH = optionalEnv("CLIP_FONT_REGULAR_PATH", "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf");
+const CLIP_MUSIC_DIR = optionalEnv("CLIP_MUSIC_DIR", path.join(process.cwd(), "assets", "music"));
+
+// Bảng màu — LẤY ĐÚNG theo scripts/image-style.md (pastel mặc định, burgundy khi nhấn mạnh).
+const CLIP_COLORS = {
+  pastelBg: "0xF5E9DC",
+  pastelCard: "0xF7D9C4",
+  pastelHeading: "0x7A2E2E", // burgundy dùng làm chữ nhấn ngay cả trên nền pastel
+  pastelDetail: "0x3A2A22",
+  burgundyBg: "0x7A2E2E",
+  burgundyCard: "0x8C3A3A",
+  burgundyHeading: "0xF7D9C4",
+  burgundyDetail: "0xF3E4DA",
+};
+
+function charsPerLine(fontSize, boxWidth, factor) {
+  return Math.max(6, Math.floor(boxWidth / (fontSize * factor)));
+}
+function wrapClipText(text, maxChars) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    const cand = cur ? `${cur} ${w}` : w;
+    if (cand.length > maxChars && cur) {
+      lines.push(cur);
+      cur = w;
+    } else {
+      cur = cand;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [""];
+}
+
+// Ước lượng thời lượng clip (giây) đủ để đọc hết thẻ chữ khi KHÔNG có giọng đọc — dựa theo tổng số
+// ký tự hiển thị, tốc độ đọc lướt trung bình ~14 ký tự/giây cho video ngắn, cộng thêm thời gian đệm
+// đầu/cuối. Clamp trong khoảng 12-40s để clip không quá ngắn (không kịp đọc) hay quá dài (mất view).
+export function estimateCardReadingSeconds({ cardTitle, cardItems, cardNote }) {
+  const totalChars =
+    (cardTitle || "").length +
+    (cardItems || []).reduce((sum, it) => sum + (it.heading || "").length + (it.detail || "").length, 0) +
+    (cardNote || "").length;
+  const seconds = totalChars / 14 + 3.5;
+  return Math.max(12, Math.min(40, Math.round(seconds)));
+}
+
+export async function getMediaDurationSeconds(filePath) {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error",
+    "-show_entries", "format=duration",
+    "-of", "default=noprint_wrappers=1:nokey=1",
+    filePath,
+  ]);
+  const seconds = parseFloat(stdout.trim());
+  if (!seconds || Number.isNaN(seconds)) throw new Error(`Không đọc được thời lượng file: ${filePath}`);
+  return seconds;
+}
+
+export async function getImageDimensions(filePath) {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error",
+    "-select_streams", "v:0",
+    "-show_entries", "stream=width,height",
+    "-of", "csv=s=x:p=0",
+    filePath,
+  ]);
+  const [width, height] = stdout.trim().split("x").map(Number);
+  if (!width || !height) throw new Error(`Không đọc được kích thước ảnh: ${filePath}`);
+  return { width, height };
+}
+
+// ==================== DÁN LOGO THẬT LÊN ẢNH (ffmpeg) ====================
+// Trước đây nhờ Gemini tự "vẽ lại" logo vào trong prompt — hay bị méo/sai chi tiết ("logo vẽ lại
+// xấu"). Giờ dùng file logo GỐC cố định (assets/logo/tiara-logo.png — PNG nền trong suốt, xuất từ
+// file logo thật Âu Dương gửi, giữ nguyên không chỉnh sửa nội dung) và dán đè bằng ffmpeg sau khi
+// Gemini tạo xong ảnh nền. Vị trí/kích thước tính theo % kích thước ảnh nền nên đúng dù Gemini trả
+// về ảnh tỉ lệ nào. Nếu thiếu file logo (ví dụ máy dev chưa tải), bỏ qua bước này thay vì làm lỗi
+// cả script — vẫn đăng được ảnh, chỉ là chưa có logo.
+export const LOGO_PATH = optionalEnv("LOGO_PATH", path.join(process.cwd(), "assets", "logo", "tiara-logo.png"));
+const LOGO_ASPECT_RATIO = 1096 / 928; // tỉ lệ rộng/cao thật của assets/logo/tiara-logo.png — sửa lại nếu sau này đổi file logo khác tỉ lệ
+
+export async function overlayLogo(
+  imageBuffer,
+  { widthRatio = 0.16, marginRatio = 0.045, position = "bottom-left" } = {}
+) {
+  try {
+    await readFile(LOGO_PATH);
+  } catch {
+    console.warn(`   (Không tìm thấy file logo tại ${LOGO_PATH} — đăng ảnh không có logo, không phải lỗi nghiêm trọng.)`);
+    return imageBuffer;
+  }
+
+  const dir = await mkdtemp(path.join(tmpdir(), "tiara-logo-"));
+  try {
+    const bgPath = path.join(dir, "bg.png");
+    const outPath = path.join(dir, "out.png");
+    await writeFile(bgPath, imageBuffer);
+
+    const { width: bgW, height: bgH } = await getImageDimensions(bgPath);
+    const logoW = Math.round(bgW * widthRatio);
+    const logoH = Math.round(logoW / LOGO_ASPECT_RATIO);
+    const marginX = Math.round(bgW * marginRatio);
+    const marginY = Math.round(bgH * marginRatio);
+
+    let x, y;
+    switch (position) {
+      case "bottom-right":
+        x = bgW - logoW - marginX;
+        y = bgH - logoH - marginY;
+        break;
+      case "top-left":
+        x = marginX;
+        y = marginY;
+        break;
+      case "top-right":
+        x = bgW - logoW - marginX;
+        y = marginY;
+        break;
+      case "bottom-left":
+      default:
+        x = marginX;
+        y = bgH - logoH - marginY;
+        break;
+    }
+
+    await execFileAsync("ffmpeg", [
+      "-y",
+      "-i", bgPath,
+      "-i", LOGO_PATH,
+      "-filter_complex",
+      `[1:v]scale=${logoW}:${logoH}[logo];[0:v][logo]overlay=${x}:${y}`,
+      "-frames:v", "1",
+      "-update", "1",
+      outPath,
+    ]);
+
+    return await readFile(outPath);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// Chọn ngẫu nhiên 1 file nhạc nền không lời trong assets/music/ (bạn tự tải từ Meta Sound Collection
+// rồi đặt file .mp3/.wav vào đúng thư mục này — xem assets/music/README.md). Trả về null nếu thư mục
+// chưa có file nào, để composeClipVideo tự bỏ qua nhạc nền thay vì lỗi.
+async function pickRandomMusicFile() {
+  try {
+    const files = (await readdir(CLIP_MUSIC_DIR)).filter((f) => /\.(mp3|wav|m4a)$/i.test(f));
+    if (files.length === 0) return null;
+    return path.join(CLIP_MUSIC_DIR, files[Math.floor(Math.random() * files.length)]);
+  } catch {
+    return null;
+  }
+}
+
+export async function composeClipVideo({
+  imageBuffer,
+  cardTitle,
+  cardItems,
+  cardNote,
+  importantAnnouncement,
+  voiceoverWavBuffer, // null nếu clip này không có giọng đọc
+  durationSec,
+  outputPath,
+}) {
+  const dir = await mkdtemp(path.join(tmpdir(), "tiara-clip-"));
+  try {
+    const imagePath = path.join(dir, "bg.png");
+    await writeFile(imagePath, imageBuffer);
+
+    const colors = importantAnnouncement
+      ? { bg: CLIP_COLORS.burgundyBg, card: CLIP_COLORS.burgundyCard, heading: CLIP_COLORS.burgundyHeading, detail: CLIP_COLORS.burgundyDetail }
+      : { bg: CLIP_COLORS.pastelBg, card: CLIP_COLORS.pastelCard, heading: CLIP_COLORS.pastelHeading, detail: CLIP_COLORS.pastelDetail };
+
+    const CARD_W = 960, PAD_X = 100;
+    const contentWidth = CARD_W - PAD_X * 2;
+    const titleSize = 50, headingSize = 38, detailSize = 31, noteSize = 29, lineGap = 1.3;
+    const BOLD_FACTOR = 0.62, REG_FACTOR = 0.53;
+
+    const titleLines = wrapClipText(cardTitle, charsPerLine(titleSize, contentWidth, BOLD_FACTOR));
+    const itemBlocks = (cardItems || []).map((it) => ({
+      headingLines: wrapClipText(`✓ ${it.heading}`, charsPerLine(headingSize, contentWidth, BOLD_FACTOR)),
+      detailLines: it.detail ? wrapClipText(it.detail, charsPerLine(detailSize, contentWidth, REG_FACTOR)) : [],
+    }));
+    const noteLines = cardNote ? wrapClipText(cardNote, charsPerLine(noteSize, contentWidth - 60, REG_FACTOR)) : [];
+
+    const titleBlockH = titleLines.length * titleSize * lineGap;
+    const ITEM_GAP = 30;
+    let itemsBlockH = 0;
+    for (const b of itemBlocks) {
+      itemsBlockH += b.headingLines.length * headingSize * lineGap + 8;
+      itemsBlockH += b.detailLines.length ? b.detailLines.length * detailSize * lineGap : 0;
+      itemsBlockH += ITEM_GAP;
+    }
+    const noteBlockH = noteLines.length ? noteLines.length * noteSize * lineGap + 50 : 0;
+    const PAD_TOP = 70, PAD_BOTTOM = 70, GAP_TITLE_ITEMS = 46;
+    const cardH = Math.round(PAD_TOP + titleBlockH + GAP_TITLE_ITEMS + itemsBlockH + noteBlockH + PAD_BOTTOM);
+    const cardX = Math.round((1080 - CARD_W) / 2);
+    const cardY = Math.max(40, Math.round((1920 - cardH) / 2));
+
+    let fileIdx = 0;
+    async function textFile(content) {
+      const p = path.join(dir, `txt${fileIdx++}.txt`);
+      await writeFile(p, content, "utf8");
+      return p;
+    }
+
+    let cursorY = cardY + PAD_TOP;
+    const fps = 25;
+    const totalFrames = Math.max(1, Math.round(durationSec * fps));
+    const filters = [];
+    filters.push(
+      `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=6,eq=brightness=-0.06,` +
+        `zoompan=z='min(zoom+0.0006,1.15)':d=${totalFrames}:s=1080x1920:fps=${fps}[bg]`
+    );
+    let last = "bg";
+    filters.push(`[${last}]drawbox=x=${cardX}:y=${cardY}:w=${CARD_W}:h=${cardH}:color=${colors.card}@0.97:t=fill[panel]`);
+    last = "panel";
+
+    const titleFile = await textFile(titleLines.join("\n"));
+    filters.push(
+      `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${titleFile}:fontcolor=${colors.heading}:` +
+        `fontsize=${titleSize}:line_spacing=12:x=${cardX + PAD_X}:y=${cursorY}[t0]`
+    );
+    last = "t0";
+    cursorY += titleBlockH + GAP_TITLE_ITEMS;
+
+    for (let i = 0; i < itemBlocks.length; i++) {
+      const b = itemBlocks[i];
+      const hFile = await textFile(b.headingLines.join("\n"));
+      filters.push(
+        `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${hFile}:fontcolor=${colors.heading}:` +
+          `fontsize=${headingSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}[h${i}]`
+      );
+      last = `h${i}`;
+      cursorY += b.headingLines.length * headingSize * lineGap + 8;
+
+      if (b.detailLines.length) {
+        const dFile = await textFile(b.detailLines.join("\n"));
+        filters.push(
+          `[${last}]drawtext=fontfile=${CLIP_FONT_REGULAR_PATH}:textfile=${dFile}:fontcolor=${colors.detail}:` +
+            `fontsize=${detailSize}:line_spacing=8:x=${cardX + PAD_X}:y=${cursorY}[d${i}]`
+        );
+        last = `d${i}`;
+        cursorY += b.detailLines.length * detailSize * lineGap;
+      }
+      cursorY += ITEM_GAP;
+    }
+
+    if (noteLines.length) {
+      const noteBoxY = cursorY;
+      const noteBoxH = noteBlockH - 10;
+      filters.push(
+        `[${last}]drawbox=x=${cardX + 40}:y=${noteBoxY}:w=${CARD_W - 80}:h=${noteBoxH}:color=${colors.heading}@0.10:t=fill[nbox]`
+      );
+      last = "nbox";
+      const nFile = await textFile(noteLines.join("\n"));
+      filters.push(
+        `[${last}]drawtext=fontfile=${CLIP_FONT_BOLD_PATH}:textfile=${nFile}:fontcolor=${colors.heading}:` +
+          `fontsize=${noteSize}:line_spacing=6:x=${cardX + 70}:y=${noteBoxY + 25}[vout]`
+      );
+      last = "vout";
+    } else {
+      filters.push(`[${last}]null[vout]`);
+      last = "vout";
+    }
+
+    // ---- Âm thanh: nhạc nền không lời luôn có (nếu tìm thấy file trong assets/music/), + giọng đọc
+    // thật đè lên trên (ép âm lượng nhạc xuống thấp) nếu clip này thuộc nhóm có giọng đọc.
+    // QUAN TRỌNG: phải xác định xong TOÀN BỘ input (kể cả track câm dự phòng) trước khi build outArgs,
+    // vì outArgs sao chép mảng inputs tại đúng thời điểm gọi — sửa inputs sau đó sẽ không có tác dụng.
+    const inputs = ["-loop", "1", "-i", imagePath];
+    const audioParts = [];
+    let audioInputIdx = 1;
+    let musicLabel = null;
+    let voiceLabel = null;
+
+    const musicPath = await pickRandomMusicFile();
+    if (musicPath) {
+      inputs.push("-stream_loop", "-1", "-i", musicPath);
+      const musicVol = voiceoverWavBuffer ? 0.12 : 0.55;
+      audioParts.push(
+        `[${audioInputIdx}:a]atrim=0:${durationSec.toFixed(2)},volume=${musicVol},` +
+          `afade=t=out:st=${Math.max(0, durationSec - 1.5).toFixed(2)}:d=1.5[music]`
+      );
+      musicLabel = "music";
+      audioInputIdx++;
+    }
+
+    if (voiceoverWavBuffer) {
+      const voicePath = path.join(dir, "voice.wav");
+      await writeFile(voicePath, voiceoverWavBuffer);
+      inputs.push("-i", voicePath);
+      audioParts.push(`[${audioInputIdx}:a]volume=1.0[voice]`);
+      voiceLabel = "voice";
+      audioInputIdx++;
+    }
+
+    let audioMapArg; // giá trị truyền thẳng cho "-map" của track audio cuối cùng
+    if (musicLabel && voiceLabel) {
+      audioParts.push(`[${musicLabel}][${voiceLabel}]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
+      audioMapArg = "[aout]";
+    } else if (musicLabel) {
+      audioMapArg = "[music]";
+    } else if (voiceLabel) {
+      audioMapArg = "[voice]";
+    } else {
+      // Chưa có nhạc lẫn giọng đọc (thư mục assets/music/ đang trống) — thêm 1 track câm để file vẫn
+      // hợp lệ khi đăng lên Facebook (tránh lỗi "no audio stream"). Đây là input thô, map thẳng theo
+      // số thứ tự input (không qua filter_complex nên không có ngoặc vuông).
+      inputs.push("-f", "lavfi", "-t", durationSec.toFixed(2), "-i", "anullsrc=r=24000:cl=mono");
+      audioMapArg = `${audioInputIdx}:a`;
+    }
+
+    const allFilters = [...filters, ...audioParts].join(";");
+    const outArgs = [
+      "-y",
+      ...inputs,
+      "-filter_complex", allFilters,
+      "-map", `[${last}]`,
+      "-map", audioMapArg,
+      "-t", durationSec.toFixed(2),
+      "-c:v", "libx264",
+      "-pix_fmt", "yuv420p",
+      "-c:a", "aac",
+      "-shortest",
+      outputPath,
+    ];
+    await execFileAsync("ffmpeg", outArgs, { maxBuffer: 1024 * 1024 * 100 });
+    return await readFile(outputPath);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 // ==================== FACEBOOK ====================

@@ -3,9 +3,14 @@
 // Việc này làm, cho ĐÚNG 1 khung giờ hiện tại:
 // 1. Tìm trong database "Kế hoạch tuần" dòng có Ngày đăng = hôm nay, Giờ đăng = khung giờ hiện tại.
 // 2. Nếu dòng đó KHÔNG ở trạng thái "Đã duyệt" -> bỏ qua, không đăng gì cả (mặc định an toàn).
-// 3. Nếu "Đã duyệt": tạo ảnh (Imagen) hoặc video (Veo) tuỳ theo cột "Loại", đăng lên Facebook Page
-//    bằng đúng "Caption nháp" (đã được Âu Dương duyệt/sửa), rồi cập nhật lại Trạng thái = "Đã đăng"
-//    kèm link bài đăng thật.
+// 3. Nếu "Đã duyệt": tuỳ cột "Loại" —
+//    - "Bài viết + ảnh": tạo ảnh nền bằng Gemini, dán đè logo THẬT cố định (assets/logo/tiara-logo.png,
+//      xem overlayLogo trong lib.mjs — không nhờ Gemini vẽ lại logo nữa), rồi đăng lên Facebook Page.
+//    - "Clip": dựng video "thẻ chữ chạy trên màn hình" (ảnh nền AI + thẻ checklist đúng màu thương
+//      hiệu + nhạc nền không lời, thỉnh thoảng có thêm giọng đọc tiếng Việt thật — xem parseClipSpec/
+//      composeClipVideo trong lib.mjs), rồi đăng video đó lên Facebook Page.
+//    Cả 2 trường hợp đều đăng bằng đúng "Caption nháp" (đã được Âu Dương duyệt/sửa), rồi cập nhật lại
+//    Trạng thái = "Đã đăng" kèm link bài đăng thật.
 //
 // Vì đây là hành động ĐĂNG BÀI THẬT nên script cố tình bảo thủ: bất cứ điều gì không chắc chắn
 // (không tìm thấy dòng, trạng thái chưa duyệt, thiếu caption...) đều dừng lại và log rõ lý do,
@@ -14,7 +19,7 @@
 import {
   optionalEnv,
   geminiGenerateImage,
-  geminiGenerateVideo,
+  geminiGenerateSpeechWav,
   fbPostPhoto,
   fbPostVideo,
   notionQueryDataSource,
@@ -28,6 +33,11 @@ import {
   getDateStart,
   nowVietnam,
   isoDateVietnam,
+  parseClipSpec,
+  composeClipVideo,
+  estimateCardReadingSeconds,
+  getMediaDurationSeconds,
+  overlayLogo,
 } from "./lib.mjs";
 
 const NOTION_WEEKLY_DATA_SOURCE_ID = optionalEnv(
@@ -66,13 +76,50 @@ async function main() {
   console.log(`2. Tạo media (${row.loai}) bằng Gemini...`);
   let post;
   if (row.loai === "Clip") {
-    const videoBuffer = await geminiGenerateVideo(row.mediaPrompt || row.caption);
+    const spec = parseClipSpec(row.mediaPrompt);
+    if (!spec.cardTitle && spec.cardItems.length === 0) {
+      console.log('Cột "Prompt ảnh/clip" của dòng Clip này không đọc được đúng định dạng thẻ chữ (có thể do tạo từ bản cũ trước khi có tính năng clip chạy chữ). Dừng lại — vào Notion kiểm tra lại dòng này, hoặc chạy lại weekly-plan cho tuần này.');
+      return;
+    }
+    console.log(`   -> Thẻ chữ "${spec.cardTitle}", ${spec.cardItems.length} ý${spec.hasVoiceover ? ", có giọng đọc" : ", chạy chữ (không giọng đọc)"}.`);
+
+    console.log("2a. Tạo ảnh nền (Gemini)...");
+    const imageBuffer = await geminiGenerateImage(spec.imagePrompt || row.caption);
+
+    let voiceoverWavBuffer = null;
+    let durationSec;
+    if (spec.hasVoiceover && spec.voiceoverScript) {
+      console.log("2b. Tạo giọng đọc tiếng Việt (Gemini TTS)...");
+      voiceoverWavBuffer = await geminiGenerateSpeechWav(spec.voiceoverScript);
+      const tmpPath = "/tmp/_voice_duration_check.wav";
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(tmpPath, voiceoverWavBuffer);
+      durationSec = Math.max(12, Math.round(await getMediaDurationSeconds(tmpPath)) + 2);
+    } else {
+      durationSec = estimateCardReadingSeconds(spec);
+    }
+    console.log(`   -> Thời lượng clip: ${durationSec}s.`);
+
+    console.log("2c. Dựng video (ảnh nền + thẻ chữ + nhạc nền, bằng ffmpeg)...");
+    const videoBuffer = await composeClipVideo({
+      imageBuffer,
+      cardTitle: spec.cardTitle,
+      cardItems: spec.cardItems,
+      cardNote: spec.cardNote,
+      importantAnnouncement: spec.importantAnnouncement,
+      voiceoverWavBuffer,
+      durationSec,
+      outputPath: "/tmp/_clip_output.mp4",
+    });
+
     console.log("3. Đăng video lên Facebook Page...");
     post = await fbPostVideo(row.caption, videoBuffer);
   } else {
     const imageBuffer = await geminiGenerateImage(row.mediaPrompt || row.caption);
+    console.log("2a. Dán logo thật (assets/logo/tiara-logo.png) lên ảnh...");
+    const finalImageBuffer = await overlayLogo(imageBuffer);
     console.log("3. Đăng ảnh lên Facebook Page...");
-    post = await fbPostPhoto(row.caption, imageBuffer);
+    post = await fbPostPhoto(row.caption, finalImageBuffer);
   }
   console.log(`   -> Đăng thành công: ${post.permalink}`);
 

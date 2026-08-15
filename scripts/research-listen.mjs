@@ -1,13 +1,15 @@
 // Agent 1/3: RESEARCH-LISTEN (chạy hàng ngày)
 //
 // Việc này làm:
-// 1. Dùng Gemini + Google Search grounding để tìm tin tức mới về kỳ thi THPT/tuyển sinh và
-//    thị trường lao động thanh niên tại Việt Nam trong ~14 ngày gần nhất.
-// 2. Đọc bình luận gần đây trên các bài đăng của Facebook Page để nắm mối quan tâm thật của phụ huynh.
-// 3. Ghi các "sự thật" mới tìm được vào ngân hàng sự thật trong Notion, ở trạng thái "Nháp",
+// 1. Lấy danh sách từ khóa đang xu hướng tìm kiếm tại Việt Nam hôm nay (Google Trends, RSS công khai).
+// 2. Dùng Gemini + Google Search grounding để tìm tin tức mới về kỳ thi THPT/tuyển sinh và
+//    thị trường lao động thanh niên tại Việt Nam trong ~14 ngày gần nhất — ưu tiên chủ đề trùng/liên
+//    quan đến các từ khóa xu hướng ở bước 1 để nội dung bám sát nhu cầu tìm kiếm thật, không tự nghĩ ra.
+// 3. Đọc bình luận gần đây trên các bài đăng của Facebook Page để nắm mối quan tâm thật của phụ huynh.
+// 4. Ghi các "sự thật" mới tìm được vào ngân hàng sự thật trong Notion, ở trạng thái "Nháp",
 //    CHƯA gán "Loại chất liệu" cho phần từ bình luận (cần Âu Dương tự phân loại), còn phần từ
 //    tin tức thị trường lao động thì tự gán "Thực trạng xã hội" vì đây gần như luôn là dạng số liệu/thời sự.
-// 4. KHÔNG bao giờ tự đăng bài — chỉ nạp thêm nguyên liệu. Việc dùng nguyên liệu này vẫn phải
+// 5. KHÔNG bao giờ tự đăng bài — chỉ nạp thêm nguyên liệu. Việc dùng nguyên liệu này vẫn phải
 //    qua đúng vòng duyệt tuần (weekly-plan + Âu Dương duyệt trên Notion).
 
 import {
@@ -24,6 +26,7 @@ import {
   notionUrlProp,
   getTitleText,
   fbGetRecentComments,
+  fetchGoogleTrendsVN,
 } from "./lib.mjs";
 
 const NOTION_FACTS_DATA_SOURCE_ID = optionalEnv(
@@ -36,11 +39,20 @@ async function main() {
   const existingTitles = await getExistingTitles();
   console.log(`   -> Đã có ${existingTitles.length} chủ đề.`);
 
-  console.log("2. Tìm tin tức mới về THPT/tuyển sinh & thị trường lao động (Gemini + Google Search)...");
-  const newsFacts = await findFreshMarketFacts(existingTitles);
+  console.log("2. Lấy từ khóa đang xu hướng tại Việt Nam hôm nay (Google Trends)...");
+  let trendingTopics = [];
+  try {
+    trendingTopics = await fetchGoogleTrendsVN({ maxTopics: 20 });
+    console.log(`   -> Lấy được ${trendingTopics.length} từ khóa xu hướng.`);
+  } catch (err) {
+    console.warn(`   (Bỏ qua bước lấy Google Trends — lỗi: ${err.message})`);
+  }
+
+  console.log("3. Tìm tin tức mới về THPT/tuyển sinh & thị trường lao động (Gemini + Google Search)...");
+  const newsFacts = await findFreshMarketFacts(existingTitles, trendingTopics);
   console.log(`   -> Tìm được ${newsFacts.length} sự thật mới từ tin tức.`);
 
-  console.log("3. Đọc bình luận gần đây trên Facebook Page để tìm mối quan tâm thật của phụ huynh...");
+  console.log("4. Đọc bình luận gần đây trên Facebook Page để tìm mối quan tâm thật của phụ huynh...");
   let cskhFacts = [];
   try {
     const comments = await fbGetRecentComments({ maxPosts: 10, maxCommentsPerPost: 20 });
@@ -59,7 +71,7 @@ async function main() {
     return;
   }
 
-  console.log(`4. Ghi ${allNewFacts.length} chất liệu mới vào Notion...`);
+  console.log(`5. Ghi ${allNewFacts.length} chất liệu mới vào Notion...`);
   for (const fact of allNewFacts) {
     await writeFactToNotion(fact);
     console.log(`   -> Đã ghi: "${fact.title}"`);
@@ -75,11 +87,18 @@ async function getExistingTitles() {
   return (data.results || []).map((page) => getTitleText(page.properties["Chủ đề / Câu chuyện"]));
 }
 
-async function findFreshMarketFacts(existingTitles) {
+async function findFreshMarketFacts(existingTitles, trendingTopics = []) {
+  const trendingSection =
+    trendingTopics.length > 0
+      ? `\nDưới đây là các từ khóa đang được tìm kiếm nhiều nhất tại Việt Nam HÔM NAY (Google Trends, xếp theo độ hot giảm dần):\n${trendingTopics
+          .map((t) => `- ${t}`)
+          .join("\n")}\n\nƯU TIÊN tìm chủ đề trùng hoặc liên quan (kể cả gián tiếp) đến các từ khóa xu hướng này trước, để nội dung bám sát đúng điều phụ huynh/xã hội đang thực sự quan tâm ngay lúc này, thay vì tự nghĩ ra chủ đề chung chung. Nếu không có từ khóa nào liên quan đến 2 chủ đề bên dưới, vẫn tìm tin tức mới bình thường theo 2 chủ đề đó — KHÔNG gượng ép liên hệ chủ đề không liên quan.\n`
+      : "";
+
   const prompt = `Bạn là trợ lý nghiên cứu cho một trang Facebook công ty tên Tiara Edu, chuyên về định hướng nghề nghiệp cho học sinh 15-18 tuổi tại Việt Nam. Hãy dùng công cụ tìm kiếm để tìm các tin tức, số liệu THẬT, MỚI (trong khoảng 14 ngày gần đây tính từ hôm nay) thuộc 1 trong 2 chủ đề:
 1. Kỳ thi THPT / thay đổi quy chế tuyển sinh đại học tại Việt Nam.
 2. Thị trường lao động thanh niên / tình trạng thất nghiệp sau tốt nghiệp / khoảng cách đào tạo - nhu cầu doanh nghiệp tại Việt Nam.
-
+${trendingSection}
 Các chủ đề đã có sẵn trong ngân hàng chất liệu (KHÔNG lặp lại các chủ đề gần giống các chủ đề sau):
 ${existingTitles.map((t) => `- ${t}`).join("\n")}
 

@@ -38,7 +38,13 @@ import {
   getNumber,
   nowVietnam,
   isoDateVietnam,
+  buildClipSpecText,
 } from "./lib.mjs";
+
+// Trong 14 slot Clip/tuần (2 slot/ngày x 7 ngày), chỉ đúng số lượng này có giọng đọc thật (Gemini
+// TTS) — còn lại là "clip chạy chữ" thuần (thẻ chữ + nhạc nền không lời). Đổi số này nếu muốn tỉ lệ
+// khác; xem README mục "Clip chạy chữ" để biết vì sao chỉ nên dùng giọng đọc cho một phần nhỏ.
+const VOICEOVER_CLIPS_PER_WEEK = 2;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -114,7 +120,25 @@ async function main() {
     }
   }
 
-  console.log(`4. Viết caption + prompt ảnh/clip cho ${slots.length} bài bằng Gemini (có thể mất vài phút)...`);
+  // Trong các slot "Clip" của tuần này, chọn đúng VOICEOVER_CLIPS_PER_WEEK slot có giọng đọc thật —
+  // dàn đều ra chứ không dồn liền nhau, để không có 2 ngày gần nhau cùng có giọng đọc.
+  const clipIndices = slots.map((s, i) => (s.loai === "Clip" ? i : -1)).filter((i) => i !== -1);
+  const voiceoverSlotIndices = new Set();
+  if (clipIndices.length > 0) {
+    const n = Math.min(VOICEOVER_CLIPS_PER_WEEK, clipIndices.length);
+    for (let k = 0; k < n; k++) {
+      const pos = Math.round((k * clipIndices.length) / n);
+      voiceoverSlotIndices.add(clipIndices[Math.min(pos, clipIndices.length - 1)]);
+    }
+  }
+  slots.forEach((s, i) => {
+    s.hasVoiceover = s.loai === "Clip" && voiceoverSlotIndices.has(i);
+  });
+  console.log(
+    `   -> ${clipIndices.length} slot Clip trong tuần, ${voiceoverSlotIndices.size} slot có giọng đọc thật (còn lại chạy chữ, nhạc nền không lời).`
+  );
+
+  console.log(`4. Viết caption + nội dung ảnh/clip cho ${slots.length} bài bằng Gemini (có thể mất vài phút)...`);
   let done = 0;
   for (const slot of slots) {
     const draft = await draftSlotContent(slot, styleGuide, imageStyleGuide);
@@ -215,7 +239,7 @@ function pickFromPool(pool, usedFactPageIds) {
 // trong cột "Kiểu ảnh" trên Notion. Trả về "" (rỗng) cho slot Clip — cột này chỉ áp dụng cho
 // Bài viết + ảnh, không áp dụng cho video.
 function visualStyleLabel(visualStyle) {
-  const map = { quote: "Quote card", infographic: "Infographic", illustration: "Minh hoạ" };
+  const map = { checklist: "Checklist card", grid: "Lưới tham khảo", poster: "Poster hero" };
   return map[visualStyle] || "";
 }
 
@@ -240,7 +264,7 @@ ${imageStyleGuide}
 }
 
 === CHẤT LIỆU CHO BÀI NÀY ===
-Định dạng bài: ${isClip ? "Clip ngắn (kèm 1 caption ngắn hơn bình thường, súc tích, vì nội dung chính nằm ở clip)" : "Bài viết + ảnh minh hoạ (caption đầy đủ 300-500 chữ)"}
+Định dạng bài: ${isClip ? "Clip ngắn dạng THẺ CHỮ (checklist card chạy trên màn hình, kiểu Reels đang hot: tiêu đề bắt mắt + vài ý gạch đầu dòng có dấu ✓, xem chi tiết bên dưới) — caption Facebook đi kèm ngắn gọn, súc tích, vì nội dung chính nằm trên thẻ chữ" : "Bài viết + ảnh minh hoạ (caption đầy đủ 300-500 chữ)"}
 
 1) Thực trạng xã hội (BẮT BUỘC mở đầu):
 Chủ đề: ${slot.thucTrangFact.title}
@@ -257,13 +281,20 @@ ${
 
 ${
   slot.personalFact
-    ? `3) Dẫn chứng phụ cá nhân (dùng NGẮN GỌN, tối đa 20% bài):\nChủ đề: ${slot.personalFact.title}\nChất liệu: ${slot.personalFact.chatLieuThat || slot.personalFact.suThat}`
+    ? `3) Dẫn chứng phụ cá nhân (dùng NGẮN GỌN, tối đa 20% bài):\nChủ đề: ${slot.personalFact.title}\nChất liệu: ${slot.personalFact.chatLieuThat || slot.personalFact.suThat}\nLƯU Ý BẮT BUỘC: viết lại chất liệu này theo đúng quy tắc "Ẩn danh hoá chất liệu cá nhân liên quan chồng/con" đã nêu trong văn phong ở trên — KHÔNG dùng tên riêng của con dù chất liệu gốc phía trên có ghi tên thật, KHÔNG nói thẳng "chồng tôi"/"con tôi", chuyển thành 1 case/trường hợp khách quan Tiara Edu từng đồng hành (ví dụ: "một bạn học sinh", "một người cha mình từng nghe kể").`
     : "3) (Không bắt buộc dẫn chứng cá nhân cho bài này — có thể bỏ qua phần này.)"
 }
 
 ${
   isClip
-    ? "Vì đây là bài đăng kèm CLIP, hãy viết caption ngắn hơn (100-200 chữ) nhưng vẫn giữ đúng cấu trúc và nhịp câu, coi như caption bổ sung cho nội dung đã nói trong clip."
+    ? `Vì đây là bài đăng kèm CLIP dạng thẻ chữ, hãy viết caption ngắn hơn (80-150 chữ) nhưng vẫn giữ đúng cấu trúc và nhịp câu, coi như caption bổ sung cho nội dung đã có sẵn trên thẻ chữ (không lặp lại y nguyên).
+
+=== QUY CÁCH THẺ CHỮ (bắt buộc, tham khảo đúng dạng "checklist card" đang hot trên Reels giáo dục) ===
+Thẻ gồm: 1 tiêu đề ngắn gọn, bắt mắt (dạng "X điều/mốc/dấu hiệu... cần biết") + 3-5 ý, mỗi ý có 1 dòng tiêu đề ngắn (kèm dấu ✓ ở đầu, dưới 8-10 chữ) và 1 dòng giải thích ngắn bên dưới (1 câu, dưới 20 chữ) — càng ngắn gọn, dễ đọc lướt càng tốt, KHÔNG viết đoạn văn dài trên thẻ (đoạn văn dài để dành cho caption). Có thể có thêm 1 dòng ghi chú/đúc kết ngắn ở cuối thẻ (không bắt buộc).${
+        slot.hasVoiceover
+          ? "\n\nSlot này thuộc nhóm CÓ GIỌNG ĐỌC THẬT — cần thêm 1 kịch bản lồng tiếng (voiceoverScript): viết lại đúng nội dung thẻ chữ ở trên thành 1 đoạn văn nói tự nhiên (khoảng 60-110 chữ, ~20-35 giây khi đọc), giọng gần gũi như đang giải thích trực tiếp cho phụ huynh nghe, KHÔNG đọc máy móc từng gạch đầu dòng, không có hashtag."
+          : "\n\nSlot này KHÔNG có giọng đọc thật (chạy chữ + nhạc nền không lời) — vẫn viết trường voiceoverScript nhưng có thể để ngắn gọn, không dùng đến khi đăng."
+      }`
     : ""
 }
 
@@ -272,20 +303,39 @@ Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùn
   "caption": "toàn bộ nội dung bài đăng hoàn chỉnh, kể cả CTA và 3-5 hashtag cụ thể ở cuối",
   ${
     isClip
-      ? `"mediaPrompt": "một đoạn mô tả bằng tiếng Anh (3-5 câu) cho video ngắn dạng vertical 9:16, kể lại đúng thông điệp bài đăng bằng hình ảnh + lời thoại/voice-over gợi ý, phong cách chân thực đời thường, không có chữ trên màn hình, không dùng gương mặt người thật cụ thể"`
-      : `"visualStyle": "một trong 3 giá trị: quote | infographic | illustration — chọn đúng theo hướng dẫn ở phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH phía trên, dựa vào chất liệu bài này",
-  "importantAnnouncement": true hoặc false (true nếu nội dung mang tính thông báo/con số đặc biệt gây chú ý mạnh, nên dùng nền đỏ burgundy làm điểm nhấn thay vì pastel mặc định),
-  "mediaPrompt": "một prompt HOÀN CHỈNH bằng tiếng Anh (4-8 câu) để tạo ảnh bằng AI, tự viết theo ĐÚNG visualStyle vừa chọn và ĐÚNG mọi quy tắc trong phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH ở trên (màu sắc, 3 tầng chữ nếu là quote/infographic, chữ ký logo nếu có, bố cục). Nếu visualStyle là quote hoặc infographic, PHẢI ghi rõ trong prompt: nguyên văn tiêu đề chính (tiếng Việt, đúng dấu) cần render trên ảnh, nguyên văn tiêu đề phụ (nếu có), và mô tả chữ ký logo nhỏ gọn ở góc dưới. Nếu visualStyle là illustration, không có chữ nào trong ảnh, không có khuôn mặt người thật cụ thể, không có chữ ký."`
+      ? `"cardTitle": "tiêu đề ngắn gọn bắt mắt cho thẻ chữ, tiếng Việt có dấu, có thể viết hoa toàn bộ",
+  "cardItems": [
+    { "heading": "ý 1, dưới 10 chữ, KHÔNG cần tự thêm dấu ✓ (hệ thống tự thêm)", "detail": "giải thích ngắn 1 câu, dưới 20 chữ" }
+  ] (mảng 3-5 phần tử theo đúng mẫu trên),
+  "cardNote": "1 câu đúc kết/ghi chú ngắn ở cuối thẻ, có thể để chuỗi rỗng nếu không cần",
+  "importantAnnouncement": true hoặc false (true nếu nội dung mang tính thông báo/mốc thời gian quan trọng, nên dùng nền đỏ burgundy nhấn mạnh thay vì pastel mặc định),
+  "voiceoverScript": "xem hướng dẫn ở trên",
+  "imagePrompt": "một prompt tiếng Anh (3-5 câu) cho ẢNH NỀN minh hoạ phía sau thẻ chữ (thẻ chữ sẽ phủ gần hết khung hình và ảnh nền sẽ bị làm mờ/tối bớt tự động, nên ảnh nền chỉ cần đúng tông ấm áp sang trọng, không cần chi tiết phức tạp) — tuyệt đối KHÔNG có chữ trong ảnh, KHÔNG có khuôn mặt người thật cụ thể, KHÔNG vẽ logo/vương miện gì cả"`
+      : `"visualStyle": "một trong 3 giá trị: checklist | grid | poster — chọn đúng theo hướng dẫn ở phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH phía trên, dựa vào chất liệu bài này",
+  "importantAnnouncement": true hoặc false (true nếu nội dung mang tính thông báo/con số đặc biệt gây chú ý mạnh, nên dùng nền đậm/tương phản mạnh hơn để nhấn mạnh thay vì màu mặc định),
+  "mediaPrompt": "một prompt HOÀN CHỈNH bằng tiếng Anh (5-9 câu) để tạo ảnh bằng AI, tự viết theo ĐÚNG visualStyle vừa chọn và ĐÚNG mọi quy tắc trong phần PHONG CÁCH HÌNH ẢNH CỐ ĐỊNH ở trên (nền, ánh sáng 3D, bố cục, phông chữ). PHẢI ghi rõ trong prompt: nguyên văn mọi dòng chữ tiếng Việt cần render trên ảnh (tiêu đề, các mục, chú thích — đúng dấu). BẮT BUỘC ghi rõ trong prompt: chừa trống 1 khoảng nhỏ sạch sẽ ở góc dưới bên trái ảnh (khoảng 18% chiều rộng, không đặt chữ hay chi tiết đồ hoạ nào đè lên đó) — TUYỆT ĐỐI KHÔNG tự vẽ logo, vương miện, hay chữ 'Tiara'/'Tiara Edu' dưới bất kỳ hình thức nào trong ảnh, vì hệ thống sẽ tự dán logo thật vào đúng vị trí đó sau khi tạo ảnh xong."`
   }
 }`;
 
   const { text } = await geminiGenerateText(prompt);
   try {
     const parsed = extractJson(text);
+    if (isClip) {
+      const mediaPrompt = buildClipSpecText({
+        cardTitle: parsed.cardTitle || "",
+        cardItems: Array.isArray(parsed.cardItems) ? parsed.cardItems : [],
+        cardNote: parsed.cardNote || "",
+        importantAnnouncement: !!parsed.importantAnnouncement,
+        hasVoiceover: !!slot.hasVoiceover,
+        voiceoverScript: parsed.voiceoverScript || "",
+        imagePrompt: parsed.imagePrompt || "",
+      });
+      return { caption: parsed.caption || "", mediaPrompt, visualStyle: "" };
+    }
     return {
       caption: parsed.caption || "",
       mediaPrompt: parsed.mediaPrompt || "",
-      visualStyle: parsed.visualStyle || (isClip ? "" : "illustration"),
+      visualStyle: parsed.visualStyle || "checklist",
     };
   } catch (err) {
     // Nếu Gemini không trả JSON hợp lệ, vẫn lưu caption thô để Âu Dương tự sửa thay vì làm hỏng cả tuần.

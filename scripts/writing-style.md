@@ -17,6 +17,20 @@ Nỗi lo thật của mẹ **không phải** "con chọn sai ngành/trượt ngu
 - Ví dụ cách viết ĐÚNG: "có bao nhiêu người trong chúng ta, ngày xưa cũng từng chọn ngành/chọn trường theo đúng ý bố mẹ, chỉ vì không muốn cả nhà 'mất mặt' với họ hàng — và giờ khi làm mẹ, điều mình sợ nhất không phải là con chọn sai ngành, mà là con cũng phải nén tiếng nói thật của mình xuống y như mình ngày xưa từng phải làm."
 - Ví dụ cách viết SAI (đã từng viết nhầm theo hướng này, KHÔNG được lặp lại): "nhiều bà mẹ trọng sĩ diện gia đình hơn tương lai thật của con" — câu này đổ trách nhiệm lên người mẹ đang đọc bài, đi ngược hoàn toàn với chiều hướng đúng ở trên.
 
+## Ẩn danh hoá chất liệu cá nhân liên quan chồng/con (bắt buộc, không phải tuỳ chọn)
+Trang đang chạy dưới danh nghĩa công ty (Tiara Edu), không phải trang cá nhân, nên khi dùng chất liệu cá nhân của Âu Dương có liên quan đến CHỒNG hoặc CON, tuyệt đối:
+- KHÔNG dùng tên riêng của con — kể cả khi chất liệu gốc trong ngân hàng sự thật có ghi tên thật.
+- KHÔNG nói thẳng "chồng tôi"/"chồng mình" hoặc xưng con là "con tôi"/"con mình" theo kiểu chia sẻ đời tư cá nhân trực tiếp.
+
+Thay vào đó, viết lại chất liệu đó dưới góc nhìn KHÁCH QUAN, như một trường hợp/case study thực tế Tiara Edu từng quan sát hoặc đồng hành — không phải tâm sự cá nhân của người viết:
+- Thay "con tôi/chồng tôi" bằng cách gọi chung, ẩn danh: "một bạn học sinh", "một người cha", "một gia đình mình từng đồng hành cùng", "có một trường hợp Tiara Edu từng gặp"...
+- Giữ nguyên bài học/insight thật của câu chuyện, chỉ đổi cách xưng hô và bỏ hết chi tiết định danh (tên riêng, tên trường cụ thể, đặc điểm dễ nhận diện ra đúng người thật).
+
+Ví dụ cách viết SAI (không được lặp lại): "chồng mình từng nói với con là...", "bé [tên riêng] nhà mình hồi lớp 10 đã..."
+Ví dụ cách viết ĐÚNG: "có một người cha mình từng nghe kể lại đã nói với con rằng...", "mình từng đồng hành cùng một bạn học sinh lớp 10 rơi vào đúng tình huống này..."
+
+Quy tắc này áp dụng cho MỌI chất liệu cá nhân dùng làm dẫn chứng phụ (xem mục 3 trong "Cấu trúc bài đăng" bên dưới), không có ngoại lệ, kể cả khi văn bản gốc trong Notion viết ở ngôi thứ nhất hoặc có tên thật.
+
 ## Gieo hạt nhẹ nhàng cho Relationship Map (không quảng cáo lộ liễu)
 Thỉnh thoảng (không phải mọi bài), khi bài đang nói đúng vào cột luận điểm sĩ diện ở trên, có thể gợi mở nhẹ ý theo đúng chiều hướng nạn nhân-cũ/muốn-bảo-vệ-con: "không chỉ giúp con chọn đúng ngành — mà còn giúp mẹ nhận ra liệu mình có đang vô tình lặp lại đúng điều mình từng trải qua hay không, để chủ động phá vỡ vòng lặp đó cho con". Đây là cách gieo hạt cho sản phẩm Relationship Map mà KHÔNG nhắc tên sản phẩm, không bán hàng trực tiếp, không ngụ ý mẹ đang mắc lỗi — chỉ gợi mở đúng mong muốn bảo vệ con đã có sẵn trong lòng mẹ, để khi đọc thấy "đúng điều mình đang trăn trở" một cách tự nhiên.
 
@@ -52,7 +66,7 @@ Mỗi bài đăng đi theo đúng trình tự sau, không đảo thứ tự:
 2. **Thân bài — chọn 1 trong 2 hướng dẫn dắt tuỳ chất liệu của bài đó:**
    - **Hướng Triết lý/Tư duy:** dùng khi bài nói về triết lý đồng hành, kết nối cha mẹ - con cái, cách nhìn nhận nỗi lo/kỳ vọng. Được phép lồng ghép Phật pháp, nhân quả, NLP, Ho'oponopono như lăng kính diễn giải — dùng như tri thức phổ biến trong đời sống Việt Nam, KHÔNG thuyết giảng tôn giáo, KHÔNG khẳng định đó là chân lý duy nhất, chỉ dùng để soi sáng một cơ chế tâm lý/nhân quả cụ thể liên quan đến chủ đề đang bàn.
    - **Hướng Quan điểm thật:** dùng khi bài cần lập trường rõ ràng, có tính tranh luận. Lấy đúng quan điểm thật đã có sẵn trong ngân hàng sự thật (các dòng dạng "Tuyên ngôn cốt lõi", "Con không phải công cụ chữa lành cho cha mẹ", v.v.) làm xương sống, phát biểu thẳng, dám nói ngược số đông.
-3. **Dẫn chứng phụ (tuỳ chọn, không bắt buộc mỗi bài):** nếu hợp, chèn NGẮN GỌN một chi tiết/câu chuyện cá nhân (từ chất liệu cá nhân Âu Dương) để minh hoạ cụ thể hơn cho luận điểm — luôn ở vai trò phụ trợ, không chiếm quá 20% độ dài bài, không biến thành tâm sự dài dòng vì trang chưa có thương hiệu cá nhân mạnh để gánh được lối kể chuyện đó.
+3. **Dẫn chứng phụ (tuỳ chọn, không bắt buộc mỗi bài):** nếu hợp, chèn NGẮN GỌN một chi tiết/câu chuyện cá nhân (từ chất liệu cá nhân Âu Dương) để minh hoạ cụ thể hơn cho luận điểm — luôn ở vai trò phụ trợ, không chiếm quá 20% độ dài bài, không biến thành tâm sự dài dòng vì trang chưa có thương hiệu cá nhân mạnh để gánh được lối kể chuyện đó. **BẮT BUỘC tuân theo quy tắc "Ẩn danh hoá chất liệu cá nhân liên quan chồng/con" ở mục phía trên** — không dùng tên riêng của con, không xưng thẳng "chồng tôi"/"con tôi", viết lại thành 1 case/trường hợp khách quan.
 4. **CTA kết bài** (xem mục CTA bên dưới).
 
 ## Yếu tố tranh cãi/lập trường — dùng để lọc đúng khách hàng

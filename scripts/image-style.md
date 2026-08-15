@@ -3,51 +3,98 @@
 > File này đóng vai trò như 1 "Gem"/persona cố định cho việc tạo ảnh, nhưng viết thẳng vào hệ thống
 > (vì Gem trên app Gemini không áp dụng được cho API tự động) — sửa trực tiếp file này để chỉnh
 > phong cách ảnh, không cần sửa code. Lần chạy `weekly-plan` tiếp theo sẽ tự áp dụng bản mới.
+>
+> Bản này được viết lại (thay bản "quiet luxury pastel tối giản" cũ) sau khi xem trực tiếp 16 ảnh
+> Âu Dương tự thiết kế bằng Gemini — mọi mô tả dưới đây lấy thẳng từ các ảnh đó, không suy đoán.
 
 ## Cảm giác tổng thể
 
-"Quiet luxury" pha chút high-fashion editorial — cảm giác giống 1 trang bìa hoặc 1 trang trong tạp
-chí thời trang cao cấp kiểu Elle: tối giản, nhiều khoảng trắng/âm bản, bố cục thoáng, sang trọng nhẹ
-nhàng, KHÔNG rối mắt, KHÔNG có cảm giác "ảnh AI đại trà" hay "ảnh quảng cáo rẻ tiền".
+Đây là card KIẾN THỨC đậm thông tin, đẹp và sang như 1 ấn phẩm được thiết kế chỉn chu — không phải
+ảnh quảng cáo mì ăn liền, cũng KHÔNG phải ảnh tối giản kiểu bìa tạp chí chỉ có 1 câu quote. Mục tiêu:
+người xem dừng lại, đọc hết, và LƯU ảnH lại để xem lại sau. Vì vậy ảnh thường có khá nhiều chữ + nhiều
+mục nội dung (3-7 ý), không ngại "đầy" miễn vẫn gọn gàng, có trật tự rõ ràng, không rối mắt.
 
-## Màu sắc
+## Nguyên tắc bắt buộc số 1: ảnh phải có CHIỀU SÂU THẬT, không phải hình phẳng
 
-- Mặc định: tông pastel tinh tế — be, hồng phấn nhạt, kem, xanh sage/xanh rêu nhạt, xám ấm. Chọn
-  linh hoạt tuỳ nội dung, miễn giữ đúng cảm giác nhẹ nhàng sang trọng, không chọn màu quá chói/tương
-  phản mạnh kiểu meme/quảng cáo.
-- Điểm nhấn: đỏ burgundy (đỏ rượu vang đậm) — dùng làm chi tiết nhấn (viền, gạch chân, icon nhỏ),
-  hoặc làm màu NỀN chính khi nội dung mang tính thông báo quan trọng / con số đặc biệt gây chú ý
-  mạnh (cần nổi bật hẳn so với các bài thường).
+Đây là điểm quan trọng nhất hay bị thiếu khi ảnh ra "quá đơn giản". Mọi món ăn/đồ uống/vật thể xuất
+hiện trong ảnh PHẢI được mô tả trong prompt như 1 bức ảnh chụp studio thật, có ánh sáng và đổ bóng rõ
+ràng — TUYỆT ĐỐI không phải icon/hình minh hoạ vector phẳng, không phải sticker cắt dán không có bóng:
 
-## Chữ trong ảnh — chia 3 tầng (CHỈ áp dụng cho dạng Quote card / Infographic, xem bên dưới)
+- Ánh sáng chính (key light) hắt nhẹ từ góc trên bên trái, tạo highlight rõ trên bề mặt bóng/ướt
+  (nước sốt, mặt sữa, vỏ bánh) và đổ bóng mềm bên dưới/phía sau vật thể để "neo" nó xuống mặt bàn —
+  không được để vật thể trông như lơ lửng không có bóng.
+- Bề mặt bàn/đĩa thường là đá marble (đen vân vàng, hoặc trắng kem vân nhạt), sứ trắng bóng, hoặc gỗ
+  sẫm — luôn có phản chiếu ánh sáng nhẹ, góp phần tạo chiều sâu cho khung hình.
+- Có thể có độ mờ nhẹ (shallow depth of field) ở hậu cảnh hoặc các vật thể phụ để vật chính nổi bật.
+- Ghi rõ trong mọi prompt có vật thể/món ăn: "professional studio food photography, soft directional
+  top-left lighting, visible soft shadows, glossy highlights, shallow depth of field, photorealistic
+  — NOT flat vector icon, NOT flat cutout illustration".
 
-1. **Tiêu đề chính** — chữ đứng phông, gọn gàng, rõ ràng, dứt khoát nhưng không quá nặng nề/đậm.
-   Đây là câu quote hoặc con số chính, kích thước lớn, là điểm nhìn đầu tiên của ảnh.
-2. **Tiêu đề phụ** — chữ mềm mại, bay nhẹ, có nét như chữ viết tay thật (script/handwriting style),
-   kích thước nhỏ hơn nhiều, đặt ngay dưới hoặc cạnh tiêu đề chính, vai trò giải thích/bổ sung ngữ
-   cảnh ngắn gọn.
-3. **Chữ ký** — LUÔN LÀ logo thương hiệu: biểu tượng vương miện đơn giản (đường nét mảnh, tối giản,
-   giống logo gốc) + chữ "TIARA EDU" kiểu serif mảnh, thanh lịch — đặt nhỏ gọn ở góc dưới hoặc canh
-   giữa phía dưới cùng ảnh, không chiếm nhiều diện tích, giữ đúng cảm giác chữ ký/watermark tinh tế
-   chứ không phải logo to như banner quảng cáo.
+Với các poster có chủ thể lớn (người thật, tượng/chất liệu 3D-render) — xem mục "Poster hero" bên
+dưới — nguyên tắc tương tự: ánh sáng có hướng rõ ràng, đổ bóng tạo khối, có cảm giác không khí/chiều
+sâu tách chủ thể khỏi nền (mờ nền nhẹ, ánh sáng toả, hoặc lớp mây/khói mỏng), không phẳng.
 
-## 3 dạng ảnh — chọn đúng 1 dạng cho mỗi bài dựa vào chất liệu
+## Nền — chọn 1 trong 2 nhóm tuỳ tâm trạng bài, KHÔNG cố định 1 màu duy nhất
 
-- **Quote card**: dùng khi chất liệu có 1 câu quan điểm/insight đắt giá, súc tích, đáng để lưu lại
-  hoặc chia sẻ riêng (kiểu câu nói hay). Câu đó → Tiêu đề chính. Nguồn/ngữ cảnh ngắn (VD tên chuyên
-  mục, hoặc 1 câu dẫn) → Tiêu đề phụ. Nền màu pastel (hoặc burgundy nếu là thông báo quan trọng),
-  bố cục tối giản kiểu bìa tạp chí, không có hình minh hoạ phức tạp, để chữ là trung tâm.
-- **Infographic**: dùng khi chất liệu có số liệu/thống kê đáng chú ý. Con số → Tiêu đề chính (to,
-  nổi bật). Ý nghĩa/diễn giải ngắn gọn của con số → Tiêu đề phụ. Có thể có 1 icon hoặc chi tiết đồ
-  hoạ đường nét tối giản đi kèm (KHÔNG phải biểu đồ/bảng kiểu báo cáo doanh nghiệp — vẫn phải giữ
-  cảm giác thời trang/tạp chí, không phải slide thuyết trình).
-- **Minh hoạ (illustration)**: dùng cho các bài còn lại — chất liệu thiên về cảm xúc/kể chuyện đời
-  thường, không có câu chốt hay số liệu đủ mạnh để làm chữ nổi bật. Giữ nguyên phong cách ảnh minh
-  hoạ ấm áp đời thường, KHÔNG có chữ trong ảnh, KHÔNG có khuôn mặt người thật cụ thể (như hiện tại)
-  — dạng này KHÔNG cần chữ ký logo, giữ ảnh sạch.
+**Nhóm tối (jewel-tone)** — dùng cho nội dung có sức nặng/nghiêm túc hơn:
+đỏ burgundy đậm (rượu vang), xanh rêu/xanh lá đậm gần đen, đen/nâu rất sẫm. Có thể là màu phẳng, có
+gradient nhẹ, có vân đá marble mờ, hoặc điểm sao lấp lánh mờ (như phông nền đêm) — luôn có chút
+texture/gradient tinh tế, KHÔNG bao giờ là 1 màu phẳng tuyệt đối không có chi tiết gì.
+
+**Nhóm sáng (marble/cream)** — dùng cho nội dung nhẹ nhàng, mùa hè, đời thường hơn:
+kem/be ấm, marble trắng vân nhạt, hồng phấn/be gradient mềm (đôi khi có thêm khối lập phương mờ trang
+trí kiểu bokeh). Vẫn giữ cảm giác cao cấp, không dùng màu neon/chói.
+
+Đỏ burgundy làm điểm nhấn (viền, chữ, badge) có thể dùng ở cả 2 nhóm nền. Khi nội dung mang tính
+THÔNG BÁO/mốc quan trọng, ưu tiên nền tối đậm (burgundy/đen) để tạo cảm giác nổi bật hẳn so với bài
+thường.
+
+## 3 kiểu bố cục — chọn đúng 1 kiểu cho mỗi bài dựa vào chất liệu
+
+- **`checklist`** (dùng nhiều nhất — mặc định khi không chắc chọn gì): 1 tiêu đề lớn ở trên cùng
+  (đôi khi có badge nhỏ dạng viên thuốc màu vàng gold bên dưới tiêu đề ghi 1 cụm từ ngắn), bên dưới là
+  3-7 mục được đánh số (khoanh tròn) hoặc có icon nét mảnh đi kèm, mỗi mục gồm 1 dòng in đậm ngắn +
+  1 dòng giải thích nhỏ hơn. Có thể có 1 hình ảnh món ăn/vật thể lớn làm điểm nhấn ở giữa khung hình
+  (chụp thật như mô tả ở trên), hoặc nhiều ảnh nhỏ minh hoạ rải theo từng mục. Dùng cho hầu hết nội
+  dung dinh dưỡng/mẹo/hướng dẫn từng bước.
+- **`grid`**: lưới nhiều ảnh vuông nhỏ (món ăn/nguyên liệu/sản phẩm, mỗi ảnh có khung nền tối/thẻ bo
+  góc riêng) xếp thành các nhóm có tiêu đề nhỏ phía trên mỗi nhóm, kèm tên gọi ngắn dưới mỗi ảnh. Dùng
+  khi chất liệu là dạng liệt kê/so sánh nhiều lựa chọn cùng loại (ví dụ: các loại đạm, các loại sữa,
+  các món nên/không nên ăn).
+- **`poster`**: 1 chủ thể lớn chiếm phần lớn khung hình (ảnh người thật do Âu Dương cung cấp riêng,
+  hoặc 1 hình minh hoạ/tượng 3D-render ấn tượng nếu không có ảnh người thật) + tiêu đề rất lớn dạng
+  chữ in hoa đậm hoặc serif thanh lịch, thường có thêm 1 dòng phụ nhỏ. Dùng cho bài mang tính sự
+  kiện/workshop/thông báo hoặc bài mang tính thương hiệu cá nhân (không dùng cho bài kiến thức thường
+  ngày).
+
+## Chữ trong ảnh
+
+- **Tiêu đề chính**: đậm, dứt khoát. Chọn 1 trong 2 phong cách tuỳ tâm trạng: (a) serif tương phản
+  cao, thanh lịch kiểu bìa tạp chí cao cấp (cho bài mang tính editorial/thương hiệu cá nhân), hoặc
+  (b) chữ in hoa đậm không chân (sans-serif bold caps), dứt khoát, dễ đọc lướt (cho bài kiến
+  thức/mẹo — đây là lựa chọn phổ biến hơn).
+- **Mục/chú thích**: sans-serif thường, rõ ràng, không chân, dễ đọc ở cỡ nhỏ.
+- **Điểm nhấn phụ**: chữ script/viết tay bay bổng cho khẩu hiệu ngắn hoặc dòng dẫn cảm xúc (ví dụ 1
+  câu tagline ngắn) — dùng tiết chế, không lạm dụng, chỉ 1 dòng ngắn mỗi ảnh nếu có.
+- Badge dạng viên thuốc (pill) màu vàng gold, chữ nhỏ in hoa bên trong — dùng để làm nổi 1 cụm từ
+  ngắn ngay dưới tiêu đề chính khi cần (không bắt buộc mỗi ảnh đều phải có).
+
+## Logo — KHÔNG tự vẽ nữa
+
+Trước đây prompt yêu cầu Gemini tự vẽ lại logo (vương miện + "TIARA EDU") — hay bị méo/sai chi tiết.
+**Từ giờ KHÔNG vẽ logo trong prompt nữa.** Hệ thống tự dán đè file logo THẬT (cố định, không đổi) lên
+mỗi ảnh sau khi tạo xong, xem `overlayLogo()` trong `lib.mjs` và file `assets/logo/tiara-logo.png`.
+Mọi prompt chỉ cần ghi 1 câu: chừa trống 1 khoảng nhỏ sạch sẽ ở góc dưới bên trái ảnh (không đặt chữ
+hay chi tiết đồ hoạ đè lên đó) — không mô tả logo trông như thế nào, không nhắc đến vương miện/"Tiara".
+
+## Chi tiết trang trí nhỏ (không bắt buộc)
+
+Một dấu sao 4 cánh nhỏ (✦) màu nhạt, đặt ở 1 góc còn trống (thường là góc dưới bên phải) — chi tiết
+trang trí tinh tế hay lặp lại, có thể thêm vào prompt nếu bố cục còn khoảng trống hợp lý, không bắt
+buộc phải có ở mọi ảnh.
 
 ## Vì sao làm vậy
 
-Đây là trang công ty, mục tiêu không chỉ là được xem lướt qua mà còn muốn nội dung được LƯU LẠI hoặc
-CHIA SẺ — quote card và infographic là 2 định dạng tự nhiên phù hợp cho mục tiêu đó trên Facebook,
-miễn giữ đúng cảm giác sang trọng tinh tế thay vì màu mè kiểu meme/quảng cáo rẻ tiền.
+Đây là trang công ty, mục tiêu là nội dung được LƯU LẠI hoặc CHIA SẺ vì hữu ích, không phải chỉ lướt
+qua — nên ảnh cần đủ thông tin thật (checklist/grid) chứ không chỉ đẹp mà rỗng, đồng thời vẫn phải có
+chiều sâu ánh sáng thật để không bị nhận ra là "ảnh AI đại trà" phẳng lì.
