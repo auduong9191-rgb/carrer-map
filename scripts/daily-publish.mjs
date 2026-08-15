@@ -20,6 +20,8 @@ import {
   optionalEnv,
   geminiGenerateImage,
   geminiGenerateSpeechWav,
+  looksCompleteCaption,
+  MANUAL_REVIEW_MARKER,
   fbPostPhoto,
   fbPostVideo,
   notionQueryDataSource,
@@ -71,6 +73,22 @@ async function main() {
   }
   if (!row.caption) {
     console.log('Dòng đã "Đã duyệt" nhưng cột Caption nháp đang trống. Dừng lại để tránh đăng bài rỗng — vào Notion bổ sung caption rồi chạy lại thủ công.');
+    return;
+  }
+  // Thêm 15/8 — LƯỚI AN TOÀN CUỐI CÙNG trước khi đăng bài thật: sau khi phát hiện các bài đăng bị cụt
+  // ngang, không CTA (do weekly-plan.mjs trước đây âm thầm lưu caption dở dang khi Gemini lỗi), giờ
+  // dừng lại luôn ở đây nếu caption còn dính marker "cần viết tay" hoặc có vẻ cụt ngang rõ ràng — kể cả
+  // khi dòng đó lỡ bị đổi thành "Đã duyệt" (ví dụ duyệt nhầm khi lướt nhanh không đọc hết).
+  if (row.caption.includes(MANUAL_REVIEW_MARKER)) {
+    console.log(
+      `Caption của dòng này còn dính marker "${MANUAL_REVIEW_MARKER}" — nghĩa là Gemini chưa bao giờ viết xong caption hoàn chỉnh cho dòng này. Dừng lại, KHÔNG đăng. Vào Notion tự viết lại caption rồi duyệt lại.`
+    );
+    return;
+  }
+  if (!looksCompleteCaption(row.caption)) {
+    console.log(
+      `Caption của dòng này có vẻ bị cụt ngang (quá ngắn hoặc không kết thúc bằng dấu câu/hashtag hợp lệ — 60 ký tự cuối: "...${row.caption.slice(-60)}"). Dừng lại để tránh đăng bài thiếu CTA/kết bài lên Facebook thật — vào Notion kiểm tra lại caption rồi duyệt lại.`
+    );
     return;
   }
 

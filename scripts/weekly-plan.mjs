@@ -33,6 +33,8 @@ import {
   optionalEnv,
   geminiGenerateText,
   extractJson,
+  looksCompleteCaption,
+  MANUAL_REVIEW_MARKER,
   notionQueryDataSource,
   notionCreatePage,
   notionUpdatePage,
@@ -45,6 +47,7 @@ import {
   getRichText,
   getSelectName,
   getNumber,
+  getUrl,
   nowVietnam,
   isoDateVietnam,
   buildClipSpecText,
@@ -54,6 +57,13 @@ import {
 // TTS) — còn lại là "clip chạy chữ" thuần (thẻ chữ + nhạc nền không lời). Đổi số này nếu muốn tỉ lệ
 // khác; xem README mục "Clip chạy chữ" để biết vì sao chỉ nên dùng giọng đọc cho một phần nhỏ.
 const VOICEOVER_CLIPS_PER_WEEK = 2;
+
+// Thêm 15/8, sau khi phát hiện bài đăng thật bị cụt ngang (không CTA/kết bài) do Gemini thỉnh thoảng
+// bị cắt giữa chừng và code cũ âm thầm lưu nguyên phần dở dang đó làm caption cuối cùng. Số lần thử
+// lại tối đa cho mỗi bài trước khi chịu thua và đánh dấu rõ để Âu Dương tự viết tay — xem draftSlotContent().
+const MAX_CAPTION_ATTEMPTS = 3;
+// MANUAL_REVIEW_MARKER giờ import từ lib.mjs (dùng chung với daily-publish.mjs — xem đó để biết vì
+// sao cần chung 1 hằng số thay vì khai báo riêng ở mỗi file).
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -166,6 +176,7 @@ async function main() {
     slot.caption = draft.caption;
     slot.mediaPrompt = draft.mediaPrompt;
     slot.visualStyle = draft.visualStyle;
+    slot.needsManualReview = !!draft.needsManualReview;
     done++;
     if (done % 5 === 0) console.log(`   -> Đã viết ${done}/${slots.length} bài...`);
   }
@@ -181,9 +192,15 @@ async function main() {
     await notionUpdatePage(pageId, { "Số lần đã dùng": notionNumberProp(currentCount + extraUses) });
   }
 
+  const manualReviewCount = slots.filter((s) => s.needsManualReview).length;
   console.log(
     `Hoàn tất. Đã tạo ${slots.length} dòng "Chờ duyệt" trong database Kế hoạch tuần — vào Notion để đọc, sửa, và đổi Trạng thái thành "Đã duyệt" cho từng dòng muốn cho đăng.`
   );
+  if (manualReviewCount > 0) {
+    console.warn(
+      `   -> CẢNH BÁO: ${manualReviewCount}/${slots.length} dòng Gemini không viết được caption hoàn chỉnh sau ${MAX_CAPTION_ATTEMPTS} lần thử — tiêu đề các dòng này bắt đầu bằng "${MANUAL_REVIEW_MARKER}", tuyệt đối KHÔNG duyệt các dòng này trước khi tự viết lại caption thủ công.`
+    );
+  }
 }
 
 // Đọc dòng "Cấu hình hiện tại" trong database "Cấu hình nội dung tuần" trên Notion — Âu Dương tự sửa
@@ -279,6 +296,11 @@ async function loadFactPools() {
       suThat: getRichText(props["Sự thật / Cơ chế thật"]),
       gocNhinMoi: getRichText(props["Góc nhìn mới gợi ra"]),
       chatLieuThat: getRichText(props["Chất liệu thật dùng"]),
+      // Thêm 15/8: trước đây field này có sẵn trong Notion (research-listen.mjs đã ghi từ lâu) nhưng
+      // KHÔNG được đọc ra ở đây — nghĩa là caption sinh ra chưa bao giờ có URL nguồn thật để trích dẫn,
+      // dù chất liệu có số liệu thật đằng sau. Đọc thêm để prompt viết caption có thể trích nguồn rõ ràng
+      // thay vì nói chung chung "theo khảo sát"/"theo thống kê" mà không ai kiểm chứng được.
+      sourceUrl: getUrl(props["Nguồn tham khảo"]),
       loai: getSelectName(props["Loại chất liệu"]),
       soLanDaDung: getNumber(props["Số lần đã dùng"]),
       diemHieuQua: getNumber(props["Điểm hiệu quả (click TB)"]), // do weekly-report ghi ngược lại, 0 nếu chưa có dữ liệu
@@ -334,6 +356,72 @@ function performanceNote(fact) {
   return `Ghi chú hiệu quả: chất liệu này đã ghi nhận trung bình ${fact.diemHieuQua.toFixed(1)} lượt click vào link/bài trong các bài trước — cân nhắc khai thác tiếp góc độ đã chứng minh hiệu quả này, có thể xoay sang 1 khía cạnh/ví dụ khác để không lặp lại y nguyên bài cũ.`;
 }
 
+// Thêm 15/8 — theo yêu cầu Âu Dương: với chất liệu có số liệu, nguồn là bằng chứng quan trọng, phải
+// trích rõ ràng chứ không nói chung chung. Trước đây prompt không hề đưa URL nguồn (dù Notion có sẵn)
+// vào phần chất liệu, nên Gemini không có gì để trích dẫn cụ thể. Dòng này đưa URL vào (nếu có) kèm
+// hướng dẫn ngắn để model tự suy ra tên đơn vị/nguồn phát hành từ URL mà trích dẫn tự nhiên trong bài.
+function sourceLine(fact) {
+  if (!fact) return "";
+  if (fact.sourceUrl) {
+    return `Nguồn tham khảo: ${fact.sourceUrl} (BẮT BUỘC nêu rõ tên đơn vị/nguồn phát hành số liệu này trong bài bằng lời văn tự nhiên, ví dụ "theo báo Tuổi Trẻ", "theo số liệu Bộ GD&ĐT", "theo khảo sát của [tên tổ chức]" — tự suy ra tên nguồn phù hợp từ URL/ngữ cảnh; KHÔNG dán nguyên URL vào bài, KHÔNG nói chung chung kiểu "theo khảo sát" hay "theo thống kê" mà không nêu rõ ai khảo sát/thống kê.)`;
+  }
+  return `Nguồn tham khảo: (không có URL cụ thể cho chất liệu này) — nếu phần "Sự thật/số liệu" ở trên đã tự nêu tên nguồn (ví dụ đã ghi sẵn "theo khảo sát Soha Insight"), vẫn PHẢI giữ nguyên tên nguồn đó khi viết. Nếu thực sự không có tên nguồn nào để trích, KHÔNG được tự bịa ra 1 nguồn không có thật — có thể diễn đạt số liệu ở mức khái quát hơn thay vì gắn cho 1 đơn vị cụ thể không có căn cứ.`;
+}
+
+// Thêm 15/8 (chỉnh lại theo yêu cầu Âu Dương: ngưỡng 80%, TỰ code quyết định chứ không để Gemini tự ý
+// quyết định có viết lại hay không — Gemini chỉ có nhiệm vụ CHẤM ĐIỂM + LUÔN kèm 1 bản viết lại dự
+// phòng, code so điểm với ngưỡng rồi mới quyết định dùng bản nào). Rút gọn từ 1 bộ câu lệnh "phân tích
+// bài viral" (8 bước phân tích đầy đủ) xuống còn đúng phần hữu ích cho pipeline tự động: chấm nhanh 3
+// tiêu chí rồi có sẵn bản viết lại mạnh hơn để dùng khi cần. Đây là bước TÙY CHỌN (best-effort): nếu
+// lỗi bất kỳ đâu ở đây, giữ nguyên caption gốc đã qua looksCompleteCaption() và log cảnh báo, KHÔNG làm
+// hỏng cả slot vì bước này.
+const SELF_CHECK_THRESHOLD_PERCENT = 80; // điểm trung bình (quy đổi %) >= mức này thì giữ nguyên bản gốc, dưới mức này thì dùng bản viết lại.
+
+async function selfCheckAndImproveCaption(caption, styleGuide, { isClip, dateStr, time } = {}) {
+  const prompt = `Bạn là chuyên gia biên tập content Facebook, đang chấm và tinh chỉnh lại 1 bài đăng ĐÃ VIẾT XONG cho trang Tiara Edu — không viết bài mới, chỉ đánh giá và viết lại mạnh hơn.
+
+=== VĂN PHONG BẮT BUỘC (bài dưới đây phải tuân theo đúng các quy tắc này) ===
+${styleGuide}
+
+=== BÀI CẦN CHẤM ===
+${caption}
+
+Nhiệm vụ:
+1. Chấm điểm 1-10 cho 3 tiêu chí: hook mở đầu (có đủ mạnh, đúng thực trạng thật không, VÀ nếu có dùng số liệu thì có nêu rõ nguồn cụ thể hay chỉ nói chung chung "theo khảo sát"/"theo thống kê" không nêu rõ ai — nói chung chung thì phải trừ điểm), cấu trúc/giữ chân người đọc (mạch lạc, đúng 1 trong 3 hướng thân bài không), CTA kết bài (có rõ ràng, đúng nhóm CTA cho phép không, có hashtag chưa).
+2. LUÔN viết 1 bản MẠNH HƠN (dù điểm cao hay thấp, không được để trống) — sửa đúng chỗ còn yếu, nhưng TUYỆT ĐỐI giữ nguyên chất liệu/sự thật/số liệu, chiều hướng nội dung (đặc biệt cột sĩ diện gia đình nếu bài có dùng), và mọi tên riêng đã được ẩn danh hoá — CHỈ được chỉnh câu chữ/cấu trúc để mạnh hơn, không đổi ý, không thêm bớt chất liệu ngoài bài gốc, không đổi độ dài quá 20% so với bản gốc. Việc có DÙNG bản này hay không do hệ thống tự quyết định dựa trên điểm số bạn chấm ở bước 1, không phải việc của bạn.
+
+Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùng markdown code fence):
+{
+  "diemHook": số 1-10,
+  "diemCauTruc": số 1-10,
+  "diemCTA": số 1-10,
+  "banVietLai": "bản viết lại mạnh hơn, đầy đủ (kể cả CTA + hashtag) — LUÔN phải có nội dung, không để trống"
+}`;
+
+  const { text } = await geminiGenerateText(prompt, { maxOutputTokens: 4096 });
+  const parsed = extractJson(text);
+  const avgScore10 = (Number(parsed.diemHook) + Number(parsed.diemCauTruc) + Number(parsed.diemCTA)) / 3;
+  const avgPercent = avgScore10 * 10; // quy đổi thang 1-10 sang % để so với SELF_CHECK_THRESHOLD_PERCENT
+  const scoreLog = `${avgPercent.toFixed(0)}% (hook ${parsed.diemHook}, cấu trúc ${parsed.diemCauTruc}, CTA ${parsed.diemCTA})`;
+
+  if (avgPercent >= SELF_CHECK_THRESHOLD_PERCENT) {
+    console.log(`   -> Slot ${dateStr} ${time}: tự chấm điểm ${scoreLog} — đạt ngưỡng ${SELF_CHECK_THRESHOLD_PERCENT}%, giữ nguyên bản gốc.`);
+    return caption;
+  }
+
+  const revised = String(parsed.banVietLai || "").trim();
+  if (revised && looksCompleteCaption(revised)) {
+    console.log(`   -> Slot ${dateStr} ${time}: tự chấm điểm ${scoreLog} — dưới ngưỡng ${SELF_CHECK_THRESHOLD_PERCENT}%, dùng bản viết lại mạnh hơn.`);
+    return revised;
+  }
+  // Điểm dưới ngưỡng nhưng bản viết lại trống/không hợp lệ (cụt ngang) — thà giữ bản gốc (đã chắc chắn
+  // hợp lệ qua looksCompleteCaption trước đó) còn hơn dùng 1 bản hỏng.
+  console.warn(
+    `   -> Slot ${dateStr} ${time}: tự chấm điểm ${scoreLog} — dưới ngưỡng nhưng bản viết lại trống/không hợp lệ, giữ nguyên bản gốc.`
+  );
+  return caption;
+}
+
 async function draftSlotContent(slot, styleGuide, imageStyleGuide, weeklyConfig) {
   const isClip = slot.loai === "Clip";
   const captionLengthInstruction = (weeklyConfig && weeklyConfig.doDaiCaption) || "300-500 chữ";
@@ -376,12 +464,13 @@ KHÔNG render bất kỳ chữ nào trong ảnh nền này (chữ do hệ thốn
 Chủ đề: ${slot.thucTrangFact.title}
 Sự thật/số liệu: ${slot.thucTrangFact.suThat}
 Góc nhìn mới: ${slot.thucTrangFact.gocNhinMoi}
+${sourceLine(slot.thucTrangFact)}
 ${performanceNote(slot.thucTrangFact)}
 
 2) Nhánh thân bài (${slot.branchLabel}):
 ${
   slot.branchFact
-    ? `Chủ đề: ${slot.branchFact.title}\nNgộ nhận: ${slot.branchFact.ngoNhan}\nSự thật/quan điểm: ${slot.branchFact.suThat}\nGóc nhìn mới: ${slot.branchFact.gocNhinMoi}\n${performanceNote(slot.branchFact)}`
+    ? `Chủ đề: ${slot.branchFact.title}\nNgộ nhận: ${slot.branchFact.ngoNhan}\nSự thật/quan điểm: ${slot.branchFact.suThat}\nGóc nhìn mới: ${slot.branchFact.gocNhinMoi}\n${sourceLine(slot.branchFact)}\n${performanceNote(slot.branchFact)}`
     : "(không có chất liệu nhánh cụ thể — tự phát triển thêm từ chất liệu thực trạng ở trên theo đúng hướng " + slot.branchLabel + ")"
 }
 
@@ -398,15 +487,22 @@ ${
 === QUY CÁCH THẺ CHỮ (bắt buộc, tham khảo đúng dạng "checklist card" đang hot trên Reels giáo dục) ===
 Thẻ gồm: 1 tiêu đề ngắn gọn, bắt mắt (dạng "X điều/mốc/dấu hiệu... cần biết") + 3-5 ý (tối đa 7 nếu chất liệu thực sự cần), mỗi ý có 1 dòng tiêu đề ngắn (kèm dấu ✓ ở đầu, dưới 8-10 chữ) và 1 dòng giải thích ngắn bên dưới (1 câu, dưới 20 chữ) — càng ngắn gọn, dễ đọc lướt càng tốt, KHÔNG viết đoạn văn dài trên thẻ (đoạn văn dài để dành cho caption). LƯU Ý QUAN TRỌNG: thẻ chữ trên clip CHỈ hiển thị được TỐI ĐA 3 mục — nếu viết hơn 3 cardItems, hệ thống tự giữ 3 mục ĐẦU và cắt các mục còn lại (chỉ còn trong caption), nên chỉ viết hơn 3 mục khi chất liệu thực sự cần, và BẮT BUỘC sắp xếp thứ tự các ý từ GỢI TÒ MÒ/hấp dẫn nhất lên trước, chi tiết/kết luận để cuối — vài ý đầu cần đủ hấp dẫn để giữ chân người xem dù không thấy hết trên thẻ. TUYỆT ĐỐI KHÔNG dùng emoji trong cardTitle/cardItems/cardNote (khác với caption thì dùng emoji thoải mái) — chữ trên thẻ do ffmpeg tự vẽ bằng font chữ thường, không hiển thị được emoji, sẽ ra ô vuông trống rất xấu. Có thể có thêm 1 dòng ghi chú/đúc kết ngắn ở cuối thẻ (không bắt buộc — LƯU Ý ghi chú này chỉ hiện khi thẻ có tối đa 3 mục và không bị cắt, nếu nội dung dài hơn 3 mục thì ghi chú sẽ không hiển thị, nhường chỗ cho slide mời đọc caption).${
         slot.hasVoiceover
-          ? "\n\nSlot này thuộc nhóm CÓ GIỌNG ĐỌC THẬT — cần thêm 1 kịch bản lồng tiếng (voiceoverScript). QUAN TRỌNG: TOÀN BỘ clip (kể cả loại có giọng đọc) đều giới hạn tối đa 10 giây, nên voiceoverScript PHẢI RẤT NGẮN GỌN: khoảng 20-28 chữ (~7-9 giây khi đọc với tốc độ nói tự nhiên) — viết lại đúng phần cốt lõi nhất của nội dung thẻ chữ ở trên, giọng gần gũi như đang giải thích trực tiếp cho phụ huynh nghe, KHÔNG đọc máy móc từng gạch đầu dòng, không có hashtag. Nếu bạn viết NHIỀU HƠN 3 cardItems: giọng đọc CHỈ được kể đúng 3 ý ĐẦU TIÊN hiện trên thẻ (không nhắc tới ý thứ 4 trở đi, vì màn hình lúc đó đã chuyển sang slide mời đọc caption rồi, nhắc tới sẽ bị lệch hình-tiếng) — nếu còn đủ trong giới hạn 20-28 chữ thì kết bằng 1 câu mời cực ngắn kiểu \"còn nữa, xem caption nhé\", không bắt buộc nếu đã đủ chữ. Nếu chỉ viết tối đa 3 cardItems (không bị cắt) thì kể đúng nội dung 3 ý đó trong đúng giới hạn 20-28 chữ, không cần câu mời."
+          ? "\n\nSlot này thuộc nhóm CÓ GIỌNG ĐỌC THẬT — cần thêm 1 kịch bản lồng tiếng (voiceoverScript). QUAN TRỌNG: TOÀN BỘ clip (kể cả loại có giọng đọc) đều giới hạn tối đa 10 giây, nên voiceoverScript PHẢI RẤT NGẮN GỌN: khoảng 20-28 chữ (~7-9 giây khi đọc với tốc độ nói tự nhiên) — viết lại đúng phần cốt lõi nhất của nội dung thẻ chữ ở trên. VỀ GIỌNG ĐỌC (thêm 15/8): dù rất ngắn, vẫn viết như đang NGỒI NÓI CHUYỆN TRỰC TIẾP với phụ huynh đang nghe — mềm mại, có cảm xúc nhưng không bi luỵ, TUYỆT ĐỐI không giảng dạy/lên lớp đạo lý, không cố tạo động lực sáo rỗng kiểu hô khẩu hiệu — KHÔNG đọc máy móc từng gạch đầu dòng, không có hashtag. Nếu bạn viết NHIỀU HƠN 3 cardItems: giọng đọc CHỈ được kể đúng 3 ý ĐẦU TIÊN hiện trên thẻ (không nhắc tới ý thứ 4 trở đi, vì màn hình lúc đó đã chuyển sang slide mời đọc caption rồi, nhắc tới sẽ bị lệch hình-tiếng) — nếu còn đủ trong giới hạn 20-28 chữ thì kết bằng 1 câu mời cực ngắn kiểu \"còn nữa, xem caption nhé\", không bắt buộc nếu đã đủ chữ. Nếu chỉ viết tối đa 3 cardItems (không bị cắt) thì kể đúng nội dung 3 ý đó trong đúng giới hạn 20-28 chữ, không cần câu mời."
           : "\n\nSlot này KHÔNG có giọng đọc thật (chạy chữ + nhạc nền không lời) — vẫn viết trường voiceoverScript nhưng có thể để ngắn gọn, không dùng đến khi đăng."
       }`
     : ""
 }
 
+=== TÓM TẮT CẤU TRÚC BẮT BUỘC CHO "caption" (thêm 15/8, rút gọn từ 1 bộ câu lệnh viết content viral đã qua kiểm chứng — chỉ giữ phần khớp với văn phong Tiara Edu ở trên, KHÔNG được override bất kỳ quy tắc bắt buộc nào đã nêu, đặc biệt ẩn danh hoá và chiều hướng cột sĩ diện) ===
+Viết caption theo đúng 4 khối sau, LIỀN MẠCH thành 1 bài (không cần ghi số thứ tự/tiêu đề khối ra ngoài bài thật):
+1. Hook — ĐÚNG 1 câu duy nhất, mạnh, dựa trên thực trạng/số liệu thật ở mục (1) phía trên, đúng 1 trong các công thức hook đã nêu trong văn phong. QUAN TRỌNG (thêm 15/8, theo yêu cầu Âu Dương): số liệu là BẰNG CHỨNG quan trọng nhất của bài — khi hook (hoặc bất kỳ chỗ nào trong bài) dùng một con số/số liệu cụ thể, PHẢI nêu rõ nguồn của số liệu đó theo đúng hướng dẫn ở dòng "Nguồn tham khảo" trong mục (1)/(2) phía trên — không được nói lướt qua kiểu chung chung "theo khảo sát", "theo thống kê", "nhiều chuyên gia cho rằng" mà không gắn với 1 nguồn cụ thể nào. Có thể diễn đạt mềm mại, tự nhiên (không cần văn phong học thuật khô khan, không cần dán link) nhưng KHÔNG được lướt qua phần nguồn.
+2. Nhận diện vấn đề — 1 đoạn ngắn (khoảng 40-80 chữ nếu là Bài viết, ngắn hơn nếu là Clip): gọi đúng nỗi lo/tình huống người mẹ đang gặp, để mẹ thấy "đúng là mình" trước khi vào phần chính.
+3. Thân bài chính — viết theo 1 trong 2 loại chất liệu ở mục (2) phía trên (${slot.branchLabel}), TRÌNH BÀY theo 1 trong 3 hướng sau (tự chọn hướng phù hợp nhất với chất liệu này, không nhất thiết phải là hướng ứng với đúng tên loại chất liệu): Triết lý/Tư duy (lồng ghép nhân quả/Ho'oponopono/NLP như lăng kính diễn giải) / Quan điểm thật (phát biểu thẳng lập trường, dám nói ngược số đông) / Danh sách đánh số (5-7 ý, mỗi ý PHẢI đủ 3 phần đúng thứ tự: (a) tiêu đề dấu hiệu/sai lầm 1 dòng đậm, (b) 1 câu mô tả tình huống quen thuộc + hậu quả âm thầm, (c) 1 câu gợi ý điều chỉnh ngay, thực tế, không rao giảng — dùng hướng này khi chất liệu hợp dạng liệt kê, bất kể loại chất liệu là Triết lý/Tư duy hay Quan điểm thật). Nếu thân bài cũng dùng thêm số liệu/con số cụ thể (ngoài số liệu đã dùng ở Hook), áp dụng ĐÚNG quy tắc trích nguồn ở mục 1 phía trên cho số liệu đó luôn — không riêng gì Hook.
+4. CTA — ĐÚNG 1 câu chốt cuối bài, theo đúng nhóm CTA cho phép trong văn phong (KHÔNG dùng nhóm "mua ngay/chốt đơn"), theo sau bởi 3-5 hashtag cụ thể.
+
 Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùng markdown code fence):
 {
-  "caption": "toàn bộ nội dung bài đăng hoàn chỉnh, kể cả CTA và 3-5 hashtag cụ thể ở cuối",
+  "caption": "toàn bộ nội dung bài đăng hoàn chỉnh theo đúng 4 khối ở trên, kể cả CTA và 3-5 hashtag cụ thể ở cuối",
   ${
     isClip
       ? `"cardTitle": "tiêu đề ngắn gọn bắt mắt cho thẻ chữ, tiếng Việt có dấu, có thể viết hoa toàn bộ",
@@ -423,31 +519,75 @@ Trả về ĐÚNG một object JSON (không giải thích gì thêm, không dùn
   }
 }`;
 
-  const { text } = await geminiGenerateText(prompt);
-  try {
-    const parsed = extractJson(text);
-    if (isClip) {
-      const mediaPrompt = buildClipSpecText({
-        cardTitle: parsed.cardTitle || "",
-        cardItems: Array.isArray(parsed.cardItems) ? parsed.cardItems : [],
-        cardNote: parsed.cardNote || "",
-        importantAnnouncement: !!parsed.importantAnnouncement,
-        hasVoiceover: !!slot.hasVoiceover,
-        voiceoverScript: parsed.voiceoverScript || "",
-        imagePrompt: parsed.imagePrompt || "",
-      });
-      return { caption: parsed.caption || "", mediaPrompt, visualStyle: "" };
+  // Thêm 15/8: thử lại tối đa MAX_CAPTION_ATTEMPTS lần thay vì chấp nhận ngay kết quả đầu tiên. Mỗi
+  // lần thử coi là lỗi (và thử lại) nếu: (a) geminiGenerateText tự ném lỗi vì bị cắt ngang giữa chừng
+  // (finishReason != STOP — xem lib.mjs), (b) không tách được JSON hợp lệ từ text trả về, hoặc (c) JSON
+  // tách được nhưng field "caption" tự nó có vẻ cụt ngang (quá ngắn / không kết thúc bằng dấu câu hay
+  // hashtag — xem looksCompleteCaption trong lib.mjs). Trước đây bất kỳ lỗi nào ở bước (a)/(b) đều rơi
+  // thẳng xuống nhánh "lưu văn bản thô" — chính là nguyên nhân các bài đăng thật bị cụt, không có CTA.
+  let lastErr;
+  for (let attempt = 1; attempt <= MAX_CAPTION_ATTEMPTS; attempt++) {
+    try {
+      const { text } = await geminiGenerateText(prompt);
+      const parsed = extractJson(text);
+      let caption = parsed.caption || "";
+      if (!looksCompleteCaption(caption)) {
+        throw new Error(
+          `Caption có vẻ bị cụt ngang (dài ${caption.length} ký tự, không kết thúc bằng dấu câu/hashtag hợp lệ) — 60 ký tự cuối: "...${caption.slice(-60)}"`
+        );
+      }
+      // Thêm 15/8: bước tự chấm điểm/viết lại (xem selfCheckAndImproveCaption ở trên) — best-effort,
+      // KHÔNG làm hỏng cả lần thử nếu bước này lỗi (ví dụ Gemini lại bị cắt ngang ở chính bước chấm
+      // điểm) — trong trường hợp đó chỉ log cảnh báo và giữ nguyên caption gốc đã qua kiểm tra ở trên.
+      try {
+        caption = await selfCheckAndImproveCaption(caption, styleGuide, {
+          isClip,
+          dateStr: slot.dateStr,
+          time: slot.time,
+        });
+      } catch (selfCheckErr) {
+        console.warn(
+          `   (Slot ${slot.dateStr} ${slot.time} — bước tự chấm điểm lỗi, giữ nguyên caption gốc): ${selfCheckErr.message}`
+        );
+      }
+      if (isClip) {
+        const mediaPrompt = buildClipSpecText({
+          cardTitle: parsed.cardTitle || "",
+          cardItems: Array.isArray(parsed.cardItems) ? parsed.cardItems : [],
+          cardNote: parsed.cardNote || "",
+          importantAnnouncement: !!parsed.importantAnnouncement,
+          hasVoiceover: !!slot.hasVoiceover,
+          voiceoverScript: parsed.voiceoverScript || "",
+          imagePrompt: parsed.imagePrompt || "",
+        });
+        return { caption, mediaPrompt, visualStyle: "", needsManualReview: false };
+      }
+      return {
+        caption,
+        mediaPrompt: parsed.mediaPrompt || "",
+        visualStyle: parsed.visualStyle || "checklist",
+        needsManualReview: false,
+      };
+    } catch (err) {
+      lastErr = err;
+      console.warn(
+        `   (Slot ${slot.dateStr} ${slot.time} — lần thử ${attempt}/${MAX_CAPTION_ATTEMPTS} lỗi): ${err.message}`
+      );
     }
-    return {
-      caption: parsed.caption || "",
-      mediaPrompt: parsed.mediaPrompt || "",
-      visualStyle: parsed.visualStyle || "checklist",
-    };
-  } catch (err) {
-    // Nếu Gemini không trả JSON hợp lệ, vẫn lưu caption thô để Âu Dương tự sửa thay vì làm hỏng cả tuần.
-    console.warn(`   (Không parse được JSON cho slot ${slot.dateStr} ${slot.time}, lưu văn bản thô): ${err.message}`);
-    return { caption: text, mediaPrompt: "", visualStyle: "" };
   }
+  // Đã thử hết MAX_CAPTION_ATTEMPTS lần vẫn không ra được caption hoàn chỉnh — KHÔNG được âm thầm lưu
+  // văn bản thô/dở dang nữa (đó chính là bug cũ gây ra các bài đăng cụt ngang không CTA trên Facebook
+  // thật). Thay vào đó trả về 1 placeholder đánh dấu RẤT rõ để Âu Dương biết dòng này cần tự viết tay —
+  // daily-publish.mjs cũng có kiểm tra riêng để từ chối đăng nếu caption còn dính marker này.
+  console.error(
+    `   -> Slot ${slot.dateStr} ${slot.time}: hết ${MAX_CAPTION_ATTEMPTS} lần thử vẫn lỗi, đánh dấu cần viết tay. Lỗi cuối: ${lastErr.message}`
+  );
+  return {
+    caption: `${MANUAL_REVIEW_MARKER}\n\nGemini không viết được caption hoàn chỉnh sau ${MAX_CAPTION_ATTEMPTS} lần thử (lỗi cuối: ${lastErr.message}). Âu Dương cần tự viết lại caption cho bài này trước khi duyệt — KHÔNG duyệt dòng này khi còn dòng cảnh báo phía trên.`,
+    mediaPrompt: "",
+    visualStyle: "checklist",
+    needsManualReview: true,
+  };
 }
 
 async function writeSlotToNotion(slot) {
@@ -458,10 +598,11 @@ async function writeSlotToNotion(slot) {
     .filter(Boolean)
     .join(",");
 
+  const titlePrefix = slot.needsManualReview ? `${MANUAL_REVIEW_MARKER} ` : "";
   await notionCreatePage({
     parentDataSourceId: NOTION_WEEKLY_DATA_SOURCE_ID,
     properties: {
-      "Tiêu đề": notionTitleProp(`${slot.dateStr} ${slot.time} — ${slot.thucTrangFact.title}`),
+      "Tiêu đề": notionTitleProp(`${titlePrefix}${slot.dateStr} ${slot.time} — ${slot.thucTrangFact.title}`),
       "Ngày đăng": notionDateProp(slot.dateStr),
       "Giờ đăng": notionSelectProp(slot.time),
       Loại: notionSelectProp(slot.loai),

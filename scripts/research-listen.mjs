@@ -114,7 +114,20 @@ Trả về ĐÚNG một mảng JSON (không kèm giải thích gì khác), mỗi
 }
 Tối đa 3 phần tử. Nếu không chắc chắn về một số liệu, không đưa số liệu đó vào.`;
 
-  const { text } = await geminiGenerateText(prompt, { useSearchGrounding: true });
+  // LƯU Ý (thêm 15/8): sau khi sửa geminiGenerateText trong lib.mjs để NÉM LỖI rõ ràng khi Gemini bị
+  // cắt ngang giữa chừng (finishReason != STOP) thay vì âm thầm trả về text dở dang, cần bọc try/catch
+  // ngay tại đây — nếu không, 1 lần bị cắt ngang ở bước tìm chất liệu mới (rất có thể xảy ra vì dùng
+  // Google Search grounding, phản hồi có thể dài) sẽ làm crash toàn bộ script research-listen hôm đó
+  // (main() không có try/catch riêng, lỗi ném ra sẽ làm cả ngày không ghi được chất liệu nào). Xử lý
+  // giống hệt cách xử lý lỗi parse JSON bên dưới: log cảnh báo rồi bỏ qua, để phần còn lại của script
+  // (đọc bình luận Facebook) vẫn chạy bình thường.
+  let text;
+  try {
+    ({ text } = await geminiGenerateText(prompt, { useSearchGrounding: true }));
+  } catch (err) {
+    console.warn("   (Gemini lỗi khi tìm chất liệu mới, bỏ qua bước này): " + err.message);
+    return [];
+  }
   let parsed;
   try {
     parsed = extractJson(text);
@@ -152,7 +165,15 @@ Trả về ĐÚNG một mảng JSON (không giải thích thêm), mỗi phần t
 }
 Nếu không có bình luận nào đáng chú ý hoặc số lượng bình luận quá ít để rút ra pattern đáng tin, trả về mảng rỗng [].`;
 
-  const { text } = await geminiGenerateText(prompt);
+  // Xem ghi chú 15/8 ở findFreshMarketFacts() phía trên — lý do cần bọc try/catch riêng quanh
+  // geminiGenerateText thay vì chỉ bọc quanh extractJson.
+  let text;
+  try {
+    ({ text } = await geminiGenerateText(prompt));
+  } catch (err) {
+    console.warn("   (Gemini lỗi khi tóm tắt bình luận CSKH, bỏ qua): " + err.message);
+    return [];
+  }
   let parsed;
   try {
     parsed = extractJson(text);
