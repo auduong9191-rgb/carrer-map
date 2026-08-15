@@ -27,6 +27,13 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Cài ffmpeg + font hỗ trợ tiếng Việt (dùng để dựng Clip "chạy chữ")
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          echo "CLIP_FONT_REGULAR_PATH=$(fc-match -f '%{file}' 'Noto Sans')" >> "$GITHUB_ENV"
+          echo "CLIP_FONT_BOLD_PATH=$(fc-match -f '%{file}' 'Noto Sans:style=Bold')" >> "$GITHUB_ENV"
+
       - name: Xác định khung giờ đang chạy
         id: slot
         run: |
