@@ -12,7 +12,7 @@
 // cùng toàn bộ tiền API.
 // ============================================================================
 import {
-  DS, C, TT, MUC_TIEU, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN,
+  DS, C, TT, MUC_TIEU, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN, DRY_RUN,
   nowVietnam, isoDateVietnam, congNgay, optionalEnv,
 } from "./lib/cau-hinh.mjs";
 import {
@@ -30,18 +30,50 @@ async function main() {
   const ngayCanViet = xacDinhNgay(homNay);
   console.log(`Viết nội dung cho: ${ngayCanViet.join(", ")}`);
 
-  await donChuDeDaDuyet();
+  const daGom = await donChuDeDaDuyet();
 
   console.log("1. Lấy các dòng đã duyệt chủ đề, đang chờ viết...");
-  const rows = await docTatCa(DS.choViet, {
+  let rows = await docTatCa(DS.choViet, {
     filter: {
       or: ngayCanViet.map((n) => ({ property: C.ngayDang, date: { equals: n } })),
     },
   });
+
+  // Chạy khô chặn mọi lệnh ghi Notion — kể cả lệnh chuyển bảng ở bước 0. Nghĩa là
+  // bảng 2 vẫn rỗng, và nếu chỉ đọc bảng 2 thì lần chạy khô nào cũng ra 0 bài rồi
+  // dừng, không thử được gì. Ghép thẳng các dòng vừa "duyệt" vào để chạy khô đi
+  // hết được cả luồng viết.
+  if (DRY_RUN && daGom.length) {
+    const daCo = new Set(rows.map((r) => r.id));
+    const them = daGom.filter(
+      (r) => !daCo.has(r.id) && ngayCanViet.includes(layDate(r.properties[C.ngayDang]))
+    );
+    if (them.length) {
+      console.log(`   [DRY_RUN] ghép thêm ${them.length} dòng vừa duyệt vì lệnh chuyển bảng không thật sự chạy`);
+      rows = rows.concat(them);
+    }
+  }
+
   const baiCanViet = rows.map(docDong).filter((b) => b.tieuDe);
   console.log(`   -> ${baiCanViet.length} bài cần viết`);
   if (baiCanViet.length === 0) {
-    await guiTin(`ℹ️ Không có bài nào chờ viết cho ${ngayCanViet.join(", ")}. Có thể chủ đề chưa được duyệt.`);
+    // Nói rõ VÌ SAO rỗng. Câu "có thể chủ đề chưa được duyệt" cũ khiến người ta
+    // phải tự đi dò xem mình sai ở đâu.
+    const ngayDaDuyet = [...new Set(daGom.map((r) => layDate(r.properties[C.ngayDang])).filter(Boolean))].sort();
+    let lyDo;
+    if (daGom.length === 0) {
+      lyDo = `Chưa có dòng nào ở bảng Kế hoạch được đổi Trạng thái sang "Đã duyệt chủ đề".`;
+    } else if (ngayDaDuyet.some((d) => ngayCanViet.includes(d))) {
+      lyDo = `Đã chuyển ${daGom.length} chủ đề sang bảng Chờ viết nhưng đọc lại chưa thấy.` +
+        ` Notion đôi khi trễ vài giây — chạy lại lần nữa là được.`;
+    } else if (ngayDaDuyet.length === 0) {
+      lyDo = `Có ${daGom.length} chủ đề đã duyệt nhưng chúng đang TRỐNG cột "Ngày đăng" — điền ngày rồi chạy lại.`;
+    } else {
+      lyDo = `Có ${daGom.length} chủ đề đã duyệt, nhưng chúng nằm ở ngày khác: ${ngayDaDuyet.join(", ")}.` +
+        ` Duyệt thêm chủ đề của ${ngayCanViet.join(", ")}, hoặc chạy lại với ô "ngày" = ${ngayDaDuyet[0]}.`;
+    }
+    console.log(`   ${lyDo}`);
+    await guiTin(`ℹ️ Không có bài nào chờ viết cho ${ngayCanViet.join(", ")}.\n${lyDo}`);
     return;
   }
 
@@ -93,8 +125,6 @@ async function main() {
   console.log(`Hoàn tất. ${guiDi.length}/${baiCanViet.length} bài đã gửi chờ duyệt.`);
 }
 
-// T7 viết cho CN + T2 (vì Chủ nhật Âu Dương không duyệt được).
-// T2–T6 viết cho hôm sau.
 // BƯỚC 0 — tự gom chủ đề đã duyệt từ bảng 1 sang bảng 2.
 //
 // Trước đây bước này phải làm tay: duyệt xong trên Notion còn phải tự kéo từng dòng
@@ -112,7 +142,7 @@ async function donChuDeDaDuyet() {
     });
     if (rows.length === 0) {
       console.log("   -> không có dòng nào mới được duyệt");
-      return;
+      return [];
     }
     let ok = 0;
     for (const r of rows) {
@@ -128,11 +158,14 @@ async function donChuDeDaDuyet() {
       }
     }
     console.log(`   -> đã chuyển ${ok}/${rows.length} chủ đề`);
+    return rows;
   } catch (err) {
     ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Không đọc được bảng Kế hoạch tuần", chiTiet: err.message });
+    return [];
   }
 }
 
+// T7 viết cho CN + T2 (vì Chủ nhật Âu Dương không duyệt được). T2–T6 viết cho hôm sau.
 function xacDinhNgay(homNay) {
   const ghiDe = optionalEnv("CONTENT_DATES", "");
   if (ghiDe) return ghiDe.split(",").map((s) => s.trim()).filter(Boolean);
