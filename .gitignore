@@ -1,0 +1,25 @@
+# Bí mật — TUYỆT ĐỐI không đẩy lên GitHub
+.env
+.env.*
+*.key
+*.pem
+secrets.json
+
+# Node
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# File tạm khi dựng ảnh/clip
+/tmp/
+*.tmp
+_clip_output.mp4
+_voice_duration_check.wav
+
+# Hệ điều hành
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# File nén trung gian (đã giải nén thì không cần giữ)
+*.zip

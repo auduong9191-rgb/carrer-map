@@ -1,0 +1,50 @@
+{
+  "_huongDan": "Kho ảnh nền cố định. Ảnh đã được cắt sẵn về đúng khổ đăng nên lúc chạy không phải cắt lại. Hook chữ do code ghép bằng ffmpeg — không để AI vẽ chữ, tránh sai dấu tiếng Việt. Muốn đổi giao diện thì sửa số trong file này, không phải thiết kế lại.",
+
+  "baiViet": {
+    "_moTa": "Ảnh bài đăng dạng poster. Khổ dọc 4:5 chuẩn Facebook feed.",
+    "thuMuc": "assets/backgrounds/bai-viet",
+    "kichThuoc": "1080x1350",
+    "anh": [
+      "nen-01.jpg", "nen-02.jpg", "nen-03.jpg", "nen-04.jpg", "nen-05.jpg",
+      "nen-06.jpg", "nen-07.jpg", "nen-08.jpg", "nen-09.jpg", "nen-10.jpg",
+      "nen-11.jpg", "nen-12.jpg", "nen-13.jpg"
+    ]
+  },
+
+  "clip": {
+    "_moTa": "Ảnh nền phía sau thẻ chữ Clip. Sẽ bị làm mờ (gblur) và thẻ chữ phủ gần hết, nên độ nét không quan trọng.",
+    "thuMuc": "assets/backgrounds/clip",
+    "kichThuoc": "1080x1920",
+    "anh": [
+      "clip-01.jpg", "clip-02.jpg", "clip-03.jpg", "clip-04.jpg", "clip-05.jpg",
+      "clip-06.jpg", "clip-07.jpg", "clip-08.jpg", "clip-09.jpg", "clip-10.jpg",
+      "clip-11.jpg", "clip-12.jpg", "clip-13.jpg", "clip-14.jpg"
+    ]
+  },
+
+  "chuTrenAnh": {
+    "_moTa": "Chỉ ghép HOOK lên ảnh Bài viết. Toàn văn caption nằm dưới bài như bình thường.",
+    "coChu": 62,
+    "mauChu": "white",
+    "leTrai": 72,
+    "cachDay": 130,
+    "giangDong": 16,
+    "soKyTuToiDaMoiDong": 24,
+    "soDongToiDa": 6
+  },
+
+  "doBong": {
+    "_moTa": "Hai lớp đổ bóng. Lớp dưới để chữ luôn đọc được trên mọi ảnh. Lớp trên nhẹ hơn, để logo trắng không bị chìm khi nền sáng.",
+    "duoiLen": { "batDauTuY": 480, "doDam": 0.90, "doCong": 1.3 },
+    "trenXuong": { "ketThucTaiY": 230, "doDam": 0.42, "doCong": 1.6 }
+  },
+
+  "logo": {
+    "_moTa": "Luôn dùng bản logo trắng — nhờ có lớp đổ bóng mép trên nên không cần đổi qua lại giữa logo đen/trắng nữa.",
+    "file": "assets/logo/tiara-logo-light.png",
+    "rong": 160,
+    "x": 64,
+    "y": 56
+  }
+}

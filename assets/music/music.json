@@ -1,0 +1,50 @@
+{
+  "_huongDan": "Danh sách nhạc nền cho Clip. Số 'batDau' là giây mà nhạc thật sự vào (bỏ qua đoạn dạo đầu quá nhẹ), 'keoDai' là số giây dùng được tính từ đó. Hệ thống chọn ngẫu nhiên một đoạn trong vùng [batDau, batDau+keoDai] để mỗi clip nghe khác nhau. Thêm bài mới: bỏ file .m4a/.mp3 vào thư mục này rồi chạy 'npm run do-nhac' để tự dò lại các số này.",
+  "_nhom": {
+    "thoi-su": "Clip thông báo / tin nóng / mốc thời gian quan trọng — dùng khi thẻ chữ có importantAnnouncement = true",
+    "chung": "Mọi clip còn lại"
+  },
+  "nhomMacDinh": "chung",
+  "bai": [
+    {
+      "file": "breaking-news.m4a",
+      "ten": "Breaking News",
+      "nhom": "thoi-su",
+      "batDau": 0,
+      "keoDai": 62,
+      "_ghiChu": "Vào thẳng, không có dạo đầu. RMS đều suốt bài (-14.9 dB)."
+    },
+    {
+      "file": "peace.m4a",
+      "ten": "Peace",
+      "nhom": "chung",
+      "batDau": 11,
+      "keoDai": 55,
+      "_ghiChu": "11 giây đầu rất nhẹ (-23 dB so với -14.3 dB giữa bài), đã bỏ qua."
+    },
+    {
+      "file": "everything.m4a",
+      "ten": "Everything",
+      "nhom": "chung",
+      "batDau": 12,
+      "keoDai": 46,
+      "_ghiChu": "12 giây đầu rất nhẹ (-22 dB so với -15.2 dB giữa bài), đã bỏ qua."
+    },
+    {
+      "file": "wings.m4a",
+      "ten": "Wings",
+      "nhom": "chung",
+      "batDau": 1,
+      "keoDai": 57,
+      "_ghiChu": "Chỉ 1 giây vào nhẹ."
+    },
+    {
+      "file": "the-sea.m4a",
+      "ten": "The Sea",
+      "nhom": "chung",
+      "batDau": 0,
+      "keoDai": 61,
+      "_ghiChu": "Vào ngay. Bài nhẹ nhất trong bộ (RMS -18.5 dB) — loudnorm sẽ tự kéo lên bằng các bài khác."
+    }
+  ]
+}

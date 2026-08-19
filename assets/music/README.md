@@ -1,28 +1,43 @@
-# Nhạc nền cho Clip "chạy chữ"
+# Nhạc nền cho Clip
 
-Bỏ vào thư mục này 1 file nhạc **không lời** (.mp3, .wav, hoặc .m4a) — `daily-publish.mjs` sẽ tự
-dùng file đó cho toàn bộ 14 Clip trong tuần (lặp/cắt cho vừa thời lượng từng clip, tự fade out ở
-cuối). Nếu bỏ nhiều hơn 1 file, script tự chọn ngẫu nhiên trong số đó mỗi lần dựng Clip.
+## Đang có gì
 
-**Hiện tại đang có sẵn `ambient-placeholder.mp3`** — 1 bản nhạc đệm nhẹ do code tự tạo bằng ffmpeg
-(không phải nhạc có sẵn, không lo bản quyền) để hệ thống chạy được ngay, không phải chờ ai tải nhạc.
-Âm thanh chỉ ở mức đệm nền đơn giản — thay bằng nhạc thật bất cứ lúc nào theo hướng dẫn dưới đây.
+5 bài lấy từ **Meta Sound Collection** (`facebook.com/sound`) — nhạc đã được Meta cấp phép sẵn cho Page, **không bao giờ bị Rights Manager gắn cờ bản quyền**. Tất cả đều không lời.
 
-## Muốn đổi sang nhạc thật (nhạc trending của Meta)
+| File | Nhóm | Nhạc vào từ giây | Dùng được |
+|---|---|---|---|
+| `breaking-news.m4a` | thời sự | 0 | 62s |
+| `peace.m4a` | chung | 11 | 55s |
+| `everything.m4a` | chung | 12 | 46s |
+| `wings.m4a` | chung | 1 | 57s |
+| `the-sea.m4a` | chung | 0 | 61s |
 
-Meta Sound Collection **không có API** — chỉ dùng được qua giao diện Business Suite, không có cách
-nào để code tự động lấy nhạc từ đó, kể cả nhạc trending. Nên phần này **bắt buộc phải làm tay** khi
-nào Âu Dương muốn nâng cấp:
+Định dạng gốc Meta trả về là `.mp4` (chỉ có tiếng, không hình). Đã đổi vỏ sang `.m4a` bằng `-c:a copy` — **không nén lại, không mất chất lượng**, chỉ để khớp bộ lọc đuôi file trong `lib.mjs`.
 
-1. Vào **Meta Business Suite** → chọn Page → mở trình tạo **Reel** (hoặc mục "Sáng tạo" → "Sound
-   Collection") → lọc mục **"Trending"/"Phổ biến"** → lọc tiếp "Không lời".
-2. Tải bản muốn dùng về máy.
-3. Vào repo trên GitHub → thư mục `assets/music/` → xoá `ambient-placeholder.mp3` (hoặc để nguyên
-   cũng được, không ảnh hưởng) → "Add file" → "Upload files" → kéo thả file mới vào → Commit.
+## Nhóm nhạc
 
-Không cần sửa code — lần chạy Clip tiếp theo tự nhận file mới. **Đổi mỗi tuần 1 lần** (đã chốt), dùng
-chung 1 bản cho cả 14 Clip trong tuần đó.
+| Nhóm | Dùng khi nào |
+|---|---|
+| `thoi-su` | Clip thông báo / tin nóng / mốc thời gian quan trọng — khi thẻ chữ có `importantAnnouncement = true` (cùng lúc nền đổi sang đỏ burgundy) |
+| `chung` | Mọi clip còn lại |
 
-Nếu thư mục này trống hẳn (không còn file nào), `daily-publish.mjs` vẫn chạy bình thường (Clip sẽ
-không có nhạc nền, chỉ có giọng đọc nếu slot đó thuộc nhóm có giọng đọc, hoặc hoàn toàn im lặng nếu
-không) — không phải lỗi, chỉ là chưa có nhạc.
+Nhóm không có bài nào thì tự rơi về `chung`.
+
+## Vì sao cần `batDau`
+
+Nhiều bài có đoạn dạo đầu rất nhẹ — nếu luôn cắt từ giây 0 thì clip 15–20 giây gần như không nghe thấy nhạc. Nhưng mỗi bài một kiểu: Peace và Everything mất 11–12 giây mới vào, còn Breaking News vào thẳng. Cắt cứng một con số cho mọi bài đều sai.
+
+`batDau` là điểm nhạc thật sự vào, đo bằng cách tìm giây đầu tiên mà âm lượng đạt trong khoảng 6 dB so với mức trung bình của cả bài và giữ được ít nhất 3 giây.
+
+## Thêm bài mới
+
+1. Vào `facebook.com/sound`, lọc **Vocals: Instrumental** · **Duration: 2 phút trở lên** · Mood: Calm / Hopeful / Inspirational.
+2. Tải về, bỏ file vào thư mục này.
+3. Chạy `npm run do-nhac` — lệnh này tự đổi vỏ sang `.m4a`, dò `batDau`/`keoDai`, và cập nhật `music.json`.
+4. Mở `music.json` gán `nhom` cho bài mới nếu muốn (mặc định là `chung`).
+
+## Không được làm
+
+**Không dùng nhạc thương mại** (nhạc tải từ NhacCuaTui, Zing, YouTube, hay bất kỳ bản ghi phát hành thương mại nào). Trên Page doanh nghiệp, Meta siết chặt hơn hẳn tài khoản cá nhân — clip sẽ bị tắt tiếng, chặn theo quốc gia, hoặc bóp reach, **và xảy ra âm thầm không báo gì**.
+
+**Không để file chất lượng thấp lẫn vào đây.** Hệ thống chọn ngẫu nhiên trong thư mục, nên chỉ cần một file tệ là một phần số clip sẽ tệ theo, rất khó truy ra nguyên nhân. (File `ambient-placeholder.mp3` cũ chỉ có 32 kbps — đó là lý do âm thanh clip trước đây nghe đục và rè. Đã bỏ.)
