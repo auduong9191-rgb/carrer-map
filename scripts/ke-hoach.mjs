@@ -93,6 +93,23 @@ async function main() {
     soGhi++;
   }
 
+  // Chốt chặn cuối: chạy xong mà không đẻ ra dòng nào thì đó là HỎNG, không phải
+  // "không có việc". Ném lỗi để job GitHub Actions đỏ lên. Bản trước im lặng đi qua
+  // chỗ này và báo Success với 0 dòng — mất nguyên một ngày mới phát hiện.
+  if (soGhi === 0) {
+    throw new Error(
+      `Kế hoạch phân bổ được ${slots.length} slot nhưng ghi được 0 dòng vào Notion. ` +
+      `Gần như chắc chắn toàn bộ lệnh viết tiêu đề của Gemini đều hỏng — xem các dòng ` +
+      `cảnh báo "Gemini hỏng sau khi đã thử lại" ở trên để biết lý do thật.`
+    );
+  }
+  if (soGhi < slots.length * 0.8) {
+    ghiCanhBao({
+      muc: "nang", nguon: "Kế hoạch", viec: "Thiếu quá nhiều tiêu đề",
+      chiTiet: `chỉ ghi được ${soGhi}/${slots.length} dòng`,
+    });
+  }
+
   await guiTin(
     `🗂 <b>KẾ HOẠCH TUẦN ${isoDateVietnam(batDau)}</b>\n` +
     `${soGhi} chủ đề đã sẵn sàng · ${slots.filter((s) => s.dinhDang === "Clip").length} Clip · ${slots.filter((s) => s.dinhDang === "Bài viết").length} Bài viết\n\n` +
@@ -161,7 +178,10 @@ async function docKhoChuDe(homNay) {
       soLanDaDung: layNumber(p[CL.soLanDaDung]),
       diem: layNumber(p[CL.diemHieuQua]),
       trangThai: laySelect(p[CL.trangThai]),
-      taoLuc: r.created_time?.slice(0, 10) || "",
+      // Mốc tính hạn là cột "Ngày" của chất liệu, KHÔNG phải ngày tạo dòng Notion.
+      // 58 chất liệu nhập từ CSV đều có created_time là hôm nhập, nên nếu tính theo
+      // created_time thì tin thời sự từ năm ngoái cũng được coi là mới tinh.
+      taoLuc: layDate(p[CL.ngay]) || r.created_time?.slice(0, 10) || "",
       mucTieuPhuHop: laySelect(p[CL.mucTieuPhuHop]),
     };
     if (!f.tieuDe) continue;

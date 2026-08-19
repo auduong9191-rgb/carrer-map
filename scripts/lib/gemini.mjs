@@ -24,28 +24,78 @@ import { ghiCanhBao } from "./canh-bao.mjs";
 
 export const MODEL_VAN_BAN = optionalEnv("GEMINI_TEXT_MODEL", "gemini-3.6-flash");
 export const MODEL_ANH = optionalEnv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image");
-export const MODEL_TTS = optionalEnv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts");
+export const MODEL_TTS = optionalEnv("GEMINI_TTS_MODEL", "gemini-3.1-flash-tts-preview");
 export const GIONG_DOC = optionalEnv("GEMINI_TTS_VOICE", "Kore");
 
-class LoiBiCatNgang extends Error {}
+// LỖI A-22 — cái đã giết lần chạy Kế hoạch đầu tiên (19/8, tạo 0 dòng mà job vẫn xanh).
+//
+// Gemini 3 là model BIẾT SUY NGHĨ, và mặc định nghĩ ở mức "high". Phần suy nghĩ đó
+// KHÔNG miễn phí về hạn mức: nó bị TRỪ THẲNG vào maxOutputTokens. Đặt trần 800 token
+// để xin 5 cái tiêu đề thì model tiêu hết 800 token vào phần nghĩ, trả về đúng 0 ký tự
+// kèm finishReason = "MAX_TOKENS". Lớp chặn ở dưới bắt đúng lỗi và ném ra — nhưng vì
+// hoiGemini chỉ nới thêm 30% rồi bỏ cuộc, cả 7 lệnh viết tiêu đề đều trả null, 35 slot
+// đều không có tiêu đề, và vòng ghi Notion bỏ qua sạch. Không sập, nên Actions báo xanh.
+//
+// Hai chốt chặn: hạ mức suy nghĩ xuống "low", và nâng trần token lên gấp bội.
+export const MUC_SUY_NGHI = optionalEnv("GEMINI_THINKING_LEVEL", "low");
 
-async function goiMotLan(prompt, { maxOutputTokens, timKiem, temperature }) {
+class LoiBiCatNgang extends Error {
+  constructor(msg, { canThemToken = false } = {}) {
+    super(msg);
+    this.canThemToken = canThemToken;
+  }
+}
+
+// Tên trường điều khiển mức suy nghĩ đã đổi vài lần giữa các đời API, và đặt sai tên
+// thì API trả 400 chứ không bỏ qua. Nên: thử dạng mới trước, dính 400 vì tên trường
+// thì TỰ BỎ và gọi lại không có nó. Chỉ dò một lần cho cả tiến trình.
+let dungDuocMucSuyNghi = true;
+let dungDuocJsonMime = true;
+
+async function goiMotLan(prompt, { maxOutputTokens, timKiem, temperature, json }) {
   const apiKey = requireEnv("GEMINI_API_KEY");
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: {
-      maxOutputTokens,
-      temperature: temperature ?? 0.9,
-    },
+
+  const dungBody = () => {
+    const generationConfig = { maxOutputTokens, temperature: temperature ?? 0.9 };
+    if (MUC_SUY_NGHI && dungDuocMucSuyNghi) {
+      generationConfig.thinkingConfig = { thinkingLevel: MUC_SUY_NGHI };
+    }
+    // Ép model trả JSON thật thay vì trông chờ nó nghe lời trong prompt. Không dùng
+    // được cùng lúc với google_search — bật cả hai thì API trả 400.
+    if (json && !timKiem && dungDuocJsonMime) {
+      generationConfig.responseMimeType = "application/json";
+    }
+    const b = { contents: [{ parts: [{ text: prompt }] }], generationConfig };
+    if (timKiem) b.tools = [{ google_search: {} }];
+    return b;
   };
-  if (timKiem) body.tools = [{ google_search: {} }];
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_VAN_BAN}:generateContent?key=${apiKey}`,
-    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-  );
+  const goi = async () =>
+    fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_VAN_BAN}:generateContent?key=${apiKey}`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dungBody()) }
+    );
 
-  const data = await res.json().catch(() => ({}));
+  let res = await goi();
+  let data = await res.json().catch(() => ({}));
+
+  if (res.status === 400) {
+    const loi = JSON.stringify(data?.error?.message || data);
+    let boBot = false;
+    if (dungDuocMucSuyNghi && /thinking/i.test(loi)) {
+      console.warn(`   (API không nhận thinkingConfig — bỏ, chỉ dựa vào trần token. ${loi.slice(0, 160)})`);
+      dungDuocMucSuyNghi = false; boBot = true;
+    }
+    if (dungDuocJsonMime && /responseMimeType|response_mime_type|mime/i.test(loi)) {
+      console.warn(`   (API không nhận responseMimeType — bỏ, quay về đọc JSON từ text.)`);
+      dungDuocJsonMime = false; boBot = true;
+    }
+    if (boBot) {
+      res = await goi();
+      data = await res.json().catch(() => ({}));
+    }
+  }
+
   if (!res.ok) {
     throw new Error(`Gemini lỗi HTTP ${res.status}: ${JSON.stringify(data).slice(0, 400)}`);
   }
@@ -53,15 +103,25 @@ async function goiMotLan(prompt, { maxOutputTokens, timKiem, temperature }) {
   const cand = data?.candidates?.[0];
   const text = (cand?.content?.parts || []).map((p) => p.text).filter(Boolean).join("");
   const lyDoDung = cand?.finishReason;
+  const dungSuyNghi = data?.usageMetadata?.thoughtsTokenCount || 0;
 
   // ĐÂY là lớp chặn quan trọng nhất của cả hệ thống.
   if (lyDoDung && lyDoDung !== "STOP") {
+    const chamTran = lyDoDung === "MAX_TOKENS";
     throw new LoiBiCatNgang(
-      `Gemini dừng vì "${lyDoDung}" (không phải STOP). Đã nhận ${text.length} ký tự — coi như hỏng, không dùng.`
+      `Gemini dừng vì "${lyDoDung}" (không phải STOP). Nhận được ${text.length} ký tự` +
+        (dungSuyNghi ? `, riêng phần suy nghĩ đã ăn ${dungSuyNghi}/${maxOutputTokens} token` : "") +
+        ` — coi như hỏng, không dùng.`,
+      { canThemToken: chamTran }
     );
   }
   if (!text) {
-    throw new Error("Gemini không trả về văn bản. " + JSON.stringify(data).slice(0, 400));
+    throw new LoiBiCatNgang(
+      `Gemini không trả về văn bản nào (finishReason=${lyDoDung || "?"}` +
+        (dungSuyNghi ? `, suy nghĩ ăn ${dungSuyNghi}/${maxOutputTokens} token` : "") +
+        `). ` + JSON.stringify(data).slice(0, 300),
+      { canThemToken: true }
+    );
   }
 
   const nguon = (cand?.groundingMetadata?.groundingChunks || [])
@@ -133,12 +193,11 @@ export async function hoiGemini(prompt, {
   batBuoc = false,
 } = {}) {
   let loiCuoi;
+  let tran = maxOutputTokens;
   // Đúng 2 lần: lần đầu + thử lại 1 lần. Không hơn.
   for (let lan = 1; lan <= 2; lan++) {
     try {
-      // Lần thử lại nới thêm 30% token — lý do hỏng hay gặp nhất là chạm trần.
-      const tran = lan === 1 ? maxOutputTokens : Math.round(maxOutputTokens * 1.3);
-      const { text, nguon } = await goiMotLan(prompt, { maxOutputTokens: tran, timKiem, temperature });
+      const { text, nguon } = await goiMotLan(prompt, { maxOutputTokens: tran, timKiem, temperature, json });
       if (!json) return { text, nguon };
       const duLieu = tachJson(text);
       if (truongBatBuoc.length) kiemTruong(duLieu, truongBatBuoc);
@@ -146,7 +205,10 @@ export async function hoiGemini(prompt, {
     } catch (err) {
       loiCuoi = err;
       if (lan === 1) {
-        console.warn(`   (${nhan}: lần 1 hỏng — ${err.message}. Thử lại lần cuối.)`);
+        // Chạm trần token thì nới GẤP BA, không phải 30%. Với model biết suy nghĩ,
+        // 30% gần như luôn hụt — phần nghĩ tự giãn ra lấp đầy chỗ mới xin thêm.
+        tran = err?.canThemToken ? maxOutputTokens * 3 : Math.round(maxOutputTokens * 1.3);
+        console.warn(`   (${nhan}: lần 1 hỏng — ${err.message}. Thử lại với trần ${tran} token.)`);
         await new Promise((r) => setTimeout(r, 1500));
       }
     }
@@ -198,7 +260,10 @@ Trả lời ĐÚNG một object JSON, không giải thích:
             { text: prompt },
             { inline_data: { mime_type: mimeType, data: imageBuffer.toString("base64") } },
           ] }],
-          generationConfig: { maxOutputTokens: 300, temperature: 0 },
+          generationConfig: {
+            maxOutputTokens: 1200,       // 300 là không đủ: phần suy nghĩ ăn hết trước khi kịp trả lời
+            temperature: 0,
+          },
         }),
       }
     );

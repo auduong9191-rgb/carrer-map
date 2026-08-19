@@ -76,6 +76,7 @@ export const CL = {
   loaiChatLieu: "Loại chất liệu",
   nguonChatLieu: "Nguồn chất liệu",
   nguonThamKhao: "Nguồn tham khảo",
+  ngay: "Ngày",                        // ngày của chất liệu — mốc tính hạn 90 ngày
   soLanDaDung: "Số lần đã dùng",
   diemHieuQua: "Điểm hiệu quả",
   trangThai: "Trạng thái",
@@ -120,17 +121,23 @@ export const KHUNG_GIO = ["07:00", "11:30", "17:00", "20:00", "21:30"];
 export const SO_BAI_MOI_NGAY = KHUNG_GIO.length;
 
 // ==================== NGÂN SÁCH TOKEN ====================
-// Đặt rộng hơn mức cần ~40%. Chạy lại vì bị cắt ngang tốn hơn nhiều so với token dư.
+// CẢNH BÁO: trần này KHÔNG phải "độ dài bài viết". Gemini 3 là model biết suy nghĩ,
+// và phần suy nghĩ bị trừ thẳng vào cùng một trần. Bài dài 400 token nhưng model
+// nghĩ 2.000 token thì phải đặt trần trên 2.400, không thì nhận về chuỗi rỗng.
+//
+// Bộ số cũ (tieuDe: 800, kiemAnh: 300) là nguyên nhân lần chạy Kế hoạch 19/8 tạo 0
+// dòng mà job vẫn báo xanh. Đã nhân lên và neo theo phần suy nghĩ, không theo độ dài
+// đầu ra. Token dư rẻ hơn một lần chạy hỏng rất nhiều.
 export const NGAN_SACH_TOKEN = {
-  tieuDe: 800,          // 5 tiêu đề của 1 ngày
-  captionBaiViet: 1800,
-  captionClip: 1500,
-  theChu: 1200,         // rút thẻ chữ từ caption đã viết
-  loiDoc: 600,
-  kiemDuyet: 1500,      // gộp lô 5 bài 1 lệnh
-  timChatLieu: 2000,
-  kiemAnh: 300,         // hỏi vision xem ảnh báo có đúng nội dung không
-  vietLai: 2000,
+  tieuDe: 4000,          // 5 tiêu đề của 1 ngày — đầu ra ~200 token, còn lại là phần nghĩ
+  captionBaiViet: 6000,
+  captionClip: 5000,
+  theChu: 4000,          // rút thẻ chữ từ caption đã viết
+  loiDoc: 3000,
+  kiemDuyet: 6000,       // gộp lô 5 bài 1 lệnh — nghĩ nhiều nhất trong cả hệ thống
+  timChatLieu: 8000,
+  kiemAnh: 1200,         // hỏi vision xem ảnh báo có đúng nội dung không
+  vietLai: 6000,
 };
 
 // ==================== CÁC HẰNG SỐ KHÁC ====================
