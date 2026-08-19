@@ -1,0 +1,19 @@
+name: Nạp dữ liệu
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 = chạy thử, không ghi Notion"
+        required: false
+        default: ""
+jobs:
+  nap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/tien-ich/nap-thu-vien-tsh.mjs
