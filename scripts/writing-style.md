@@ -312,6 +312,42 @@ Nhẹ. Có thể không có CTA.
 
 ---
 
+<!-- KHỐI MỤC TIÊU 7 -->
+# MỤC TIÊU 7 — MỜI MUA
+
+**Việc duy nhất của bài:** mời mua trọn bộ ba báo cáo, 299.000đ.
+
+**Người đọc: CẢ HAI.** Con là người muốn, bố mẹ thường là người trả. Bài phải cho con đủ lý lẽ để **xin**, và cho bố mẹ đủ lý do để **đồng ý** — nhưng không viết thành hai đoạn tách rời, mà là một mạch con đọc được và đưa bố mẹ đọc cũng được.
+
+Xưng hô: dùng bộ của con (**cô – con**), vì con là người đọc trước.
+
+## Cách viết
+
+Mở bằng **thời điểm**, không mở bằng sản phẩm: sắp thi, sắp đăng ký nguyện vọng, vừa có điểm, nghỉ Tết cả nhà ngồi cạnh nhau. Người ta mua khi thấy đúng lúc, không phải khi nghe quảng cáo hay.
+
+Nói rõ và trung thực, không giấu, không thổi:
+
+- **Ba báo cáo trả lời ba câu hỏi khác nhau:** Xu hướng Học tập → *con học kiểu gì* · Career Map → *con là ai* · Chiến lược đỗ đại học → *vậy chọn ngành nào, trường nào, thi cửa nào*.
+- **Trọn bộ 299.000đ**, neo giá gốc 1.597.000đ.
+- **Giới hạn 10 hồ sơ mỗi ngày là thật** — chuyên gia biên soạn tay từng bản Career Map. Nói đúng lý do, không dùng như một chiêu tạo khan hiếm.
+- Báo cáo Xu hướng Học tập **miễn phí**, có ngay sau bài test. Ai chưa sẵn sàng mua thì mời làm test trước.
+
+## Ranh giới riêng — chặt hơn mọi mục tiêu khác
+
+- **Không tạo khan hiếm giả.** Không "chỉ còn hôm nay", không "sắp hết lượt" nếu không đúng. Con số 10 hồ sơ/ngày là thật thì nói thật; không được bịa thêm mốc nào khác.
+- **Không doạ.** Không "không có định hướng là hỏng cả đời", không vẽ viễn cảnh thất bại để ép mua.
+- **Không hứa điều báo cáo không làm được.** Báo cáo không đảm bảo đỗ, không chọn hộ ngành, không thay được người lớn ngồi xuống nói chuyện với con.
+- **Không so sánh hạ thấp đơn vị khác.**
+- Giữ nguyên ranh giới **"chỉ số là lát cắt, con người là tổ hợp"** — kể cả trong bài bán hàng. Đây là chỗ dễ quên nhất.
+
+## CTA
+
+Một CTA rõ ràng, đặt ở cuối, mời mua trọn bộ. Link đặt ở bình luận đầu tiên, không đặt trong caption.
+
+<!-- HẾT KHỐI MỤC TIÊU 7 -->
+
+---
+
 <!-- KHỐI GÓC NHÌN — NẠP ĐÚNG MỘT GÓC CHO MỖI BÀI -->
 # TÁM GÓC NHÌN
 

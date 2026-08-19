@@ -1,0 +1,45 @@
+name: Hàng ngày — Nghe + Kiểm tra sức khoẻ
+
+on:
+  schedule:
+    - cron: "0 22 * * *"    # 05:00 giờ VN
+    - cron: "30 23 * * *"   # 06:30 giờ VN — mở bảng tin hôm nay
+    - cron: "45 14 * * *"   # 21:45 giờ VN — tổng kết ngày
+  workflow_dispatch: {}
+
+jobs:
+  nghe:
+    if: github.event.schedule == '0 22 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Nạp chất liệu mới
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_KHO_CHU_DE: ${{ secrets.NOTION_DS_KHO_CHU_DE }}
+        run: node scripts/nghe.mjs
+
+  bang-tin:
+    # if: always() — job này chạy độc lập, Nghe hỏng cũng không kéo theo.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Bảng tin hôm nay
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+          NOTION_DS_LUU_TRU: ${{ secrets.NOTION_DS_LUU_TRU }}
+          BANG_TIN_MODE: ${{ github.event.schedule == '30 23 * * *' && 'moi' || (github.event.schedule == '45 14 * * *' && 'tongket' || 'capnhat') }}
+        run: node scripts/bang-tin.mjs

@@ -1,0 +1,21 @@
+name: Viết lại theo gợi ý (gọi từ webhook Telegram)
+
+on:
+  repository_dispatch:
+    types: [viet-lai]
+  workflow_dispatch: {}
+
+jobs:
+  viet-lai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+        run: node scripts/viet-lai.mjs

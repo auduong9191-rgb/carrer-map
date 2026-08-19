@@ -1,0 +1,283 @@
+// ============================================================================
+// AGENT NỘI DUNG — chạy 09:00 T2–T6 (viết cho hôm sau) · 15:00 T7 (viết cho CN + T2)
+//
+// Việc duy nhất: biến tiêu đề đã duyệt thành câu chữ cụ thể.
+//
+// CHẠY LẠI ĐƯỢC TỪNG DÒNG. Nó chỉ xử lý các dòng đang nằm ở bảng "Chờ viết".
+// Viết xong dòng nào là chuyển dòng đó sang bảng "Nội dung" ngay, không gom cuối.
+// Chạy lại lần hai là tự động tiếp tục chỗ dở.
+//
+// LỖI A-7 ĐÃ SỬA: bản cũ viết xong TOÀN BỘ 35 bài rồi mới ghi Notion, và lệnh
+// gọi Gemini nằm NGOÀI khối try. Hỏng ở bài thứ 30 là mất trắng 29 bài trước đó
+// cùng toàn bộ tiền API.
+// ============================================================================
+import {
+  DS, C, TT, MUC_TIEU, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN,
+  nowVietnam, isoDateVietnam, congNgay, optionalEnv,
+} from "./lib/cau-hinh.mjs";
+import {
+  docTatCa, capNhatTrang, chuyenTrang, propText, propSelect,
+  layTitle, layText, laySelect, layDate,
+} from "./lib/notion.mjs";
+import { hoiGemini } from "./lib/gemini.mjs";
+import { vanPhongChoBai } from "./lib/van-phong.mjs";
+import { dungTheChu } from "./lib/media.mjs";
+import { guiLoDuyet, guiTin } from "./lib/telegram.mjs";
+import { ghiCanhBao, chay } from "./lib/canh-bao.mjs";
+
+async function main() {
+  const homNay = nowVietnam();
+  const ngayCanViet = xacDinhNgay(homNay);
+  console.log(`Viết nội dung cho: ${ngayCanViet.join(", ")}`);
+
+  console.log("1. Lấy các dòng đã duyệt chủ đề, đang chờ viết...");
+  const rows = await docTatCa(DS.choViet, {
+    filter: {
+      or: ngayCanViet.map((n) => ({ property: C.ngayDang, date: { equals: n } })),
+    },
+  });
+  const baiCanViet = rows.map(docDong).filter((b) => b.tieuDe);
+  console.log(`   -> ${baiCanViet.length} bài cần viết`);
+  if (baiCanViet.length === 0) {
+    await guiTin(`ℹ️ Không có bài nào chờ viết cho ${ngayCanViet.join(", ")}. Có thể chủ đề chưa được duyệt.`);
+    return;
+  }
+
+  // Chọn slot có giọng đọc thật — rải đều, không dồn liền nhau.
+  const clipIdx = baiCanViet.map((b, i) => (b.dinhDang === "Clip" ? i : -1)).filter((i) => i !== -1);
+  const soGiong = Math.min(Math.ceil((VOICEOVER_CLIP_MOI_TUAN * ngayCanViet.length) / 7), clipIdx.length);
+  const coGiong = new Set();
+  for (let k = 0; k < soGiong; k++) coGiong.add(clipIdx[Math.round((k * clipIdx.length) / Math.max(1, soGiong))]);
+
+  console.log("2. Viết từng bài — chuỗi lệnh nhỏ, ghi ngay sau mỗi bài...");
+  const daXong = [];
+  for (let i = 0; i < baiCanViet.length; i++) {
+    const bai = baiCanViet[i];
+    bai.coGiongDoc = coGiong.has(i);
+    console.log(`   [${i + 1}/${baiCanViet.length}] ${bai.dinhDang} · ${bai.ngayDang} ${bai.gioDang} · ${bai.tieuDe.slice(0, 40)}`);
+    try {
+      const ok = await vietMotBai(bai);
+      if (ok) daXong.push(bai);
+    } catch (err) {
+      ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Bài viết hỏng", chiTiet: `${bai.ngayDang} ${bai.gioDang}: ${err.message}` });
+      await danhDauLoi(bai, err.message);
+    }
+  }
+
+  console.log("3. Kiểm ranh giới cứng theo lô 5 bài...");
+  for (let i = 0; i < daXong.length; i += 5) {
+    await kiemRanhGioi(daXong.slice(i, i + 5));
+  }
+
+  console.log("4. Chuyển sang bảng Nội dung + gửi lô duyệt...");
+  const guiDi = [];
+  for (const bai of daXong) {
+    if (bai.viPham) {
+      // Vi phạm ranh giới cứng thì KHÔNG bao giờ trộn vào danh sách chờ duyệt
+      // bình thường — dòng lỗi phải nằm riêng để không bị duyệt nhầm.
+      await danhDauLoi(bai, `Vi phạm ranh giới cứng: ${bai.viPham}`);
+      continue;
+    }
+    await capNhatTrang(bai.pageId, {
+      [C.caption]: propText(bai.caption),
+      ...(bai.theChu ? { [C.theChu]: propText(bai.theChu) } : {}),
+      [C.trangThai]: propSelect(TT.choDuyetNoiDung),
+    });
+    await chuyenTrang(bai.pageId, DS.noiDung);
+    guiDi.push(bai);
+  }
+
+  await guiLoDuyet(guiDi, `Nội dung ${ngayCanViet.join(" + ")}`);
+  console.log(`Hoàn tất. ${guiDi.length}/${baiCanViet.length} bài đã gửi chờ duyệt.`);
+}
+
+// T7 viết cho CN + T2 (vì Chủ nhật Âu Dương không duyệt được).
+// T2–T6 viết cho hôm sau.
+function xacDinhNgay(homNay) {
+  const ghiDe = optionalEnv("CONTENT_DATES", "");
+  if (ghiDe) return ghiDe.split(",").map((s) => s.trim()).filter(Boolean);
+  const thu = homNay.getUTCDay(); // 6 = thứ 7
+  if (thu === 6) return [isoDateVietnam(congNgay(homNay, 1)), isoDateVietnam(congNgay(homNay, 2))];
+  return [isoDateVietnam(congNgay(homNay, 1))];
+}
+
+function docDong(r) {
+  const p = r.properties;
+  return {
+    pageId: r.id,
+    tieuDe: layTitle(p[C.tieuDe]),
+    ngayDang: layDate(p[C.ngayDang]),
+    gioDang: laySelect(p[C.gioDang]),
+    dinhDang: laySelect(p[C.dinhDang]),
+    mucTieu: laySelect(p[C.mucTieu]),
+    gocNhin: laySelect(p[C.gocNhin]),
+    chatLieuNguon: layText(p[C.chatLieuNguon]),
+    canCu: layText(p[C.canCu]),
+  };
+}
+
+async function danhDauLoi(bai, lyDo) {
+  await capNhatTrang(bai.pageId, {
+    [C.trangThai]: propSelect(TT.loi),
+    [C.goiYSua]: propText(lyDo),
+  });
+}
+
+// ==================== VIẾT MỘT BÀI ====================
+async function vietMotBai(bai) {
+  const soMucTieu = MUC_TIEU.find((m) => m.ten === bai.mucTieu)?.id;
+  if (!soMucTieu) throw new Error(`Không nhận ra mục tiêu "${bai.mucTieu}"`);
+  const vanPhong = await vanPhongChoBai({ mucTieu: soMucTieu, gocNhin: bai.gocNhin });
+  const laClip = bai.dinhDang === "Clip";
+
+  // --- Bước A: caption ---
+  const capt = await hoiGemini(promptCaption(bai, vanPhong, laClip), {
+    nhan: `Caption ${bai.gioDang}`,
+    maxOutputTokens: laClip ? NGAN_SACH_TOKEN.captionClip : NGAN_SACH_TOKEN.captionBaiViet,
+    json: true,
+    truongBatBuoc: ["caption"],
+  });
+  if (!capt) throw new Error("Không viết được caption sau khi đã thử lại");
+  bai.caption = String(capt.duLieu.caption).trim();
+  if (bai.caption.length < 80) throw new Error(`Caption chỉ ${bai.caption.length} ký tự — quá ngắn, coi như hỏng`);
+
+  if (!laClip) return true;
+
+  // --- Bước B: thẻ chữ, rút TỪ caption vừa viết (không viết song song) ---
+  const the = await hoiGemini(promptTheChu(bai), {
+    nhan: `Thẻ chữ ${bai.gioDang}`,
+    maxOutputTokens: NGAN_SACH_TOKEN.theChu,
+    json: true,
+    truongBatBuoc: ["cardTitle", "cardItems"],
+  });
+  if (!the) throw new Error("Không rút được thẻ chữ sau khi đã thử lại");
+  const t = the.duLieu;
+
+  // --- Bước C: lời đọc, rút TỪ thẻ chữ vừa có ---
+  let kichBan = "";
+  if (bai.coGiongDoc) {
+    const ld = await hoiGemini(promptLoiDoc(t), {
+      nhan: `Lời đọc ${bai.gioDang}`,
+      maxOutputTokens: NGAN_SACH_TOKEN.loiDoc,
+      json: true,
+      truongBatBuoc: ["loiDoc"],
+    });
+    kichBan = ld ? String(ld.duLieu.loiDoc).trim() : "";
+    if (!kichBan) bai.coGiongDoc = false;
+  }
+
+  bai.theChu = dungTheChu({
+    cardTitle: t.cardTitle,
+    cardItems: Array.isArray(t.cardItems) ? t.cardItems : [],
+    cardNote: t.cardNote || "",
+    nhanManh: !!t.nhanManh,
+    coGiongDoc: bai.coGiongDoc,
+    kichBanGiongDoc: kichBan,
+  });
+  return true;
+}
+
+function promptCaption(bai, vanPhong, laClip) {
+  return `Bạn viết caption cho một bài đăng Facebook của Tiara Edu. Viết ĐÚNG văn phong dưới đây, không viết theo giọng AI/copywriter thông thường.
+
+=== VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
+${vanPhong}
+
+=== BÀI NÀY ===
+Tiêu đề đã duyệt: ${bai.tieuDe}
+Định dạng: ${laClip ? "Clip ngắn dạng thẻ chữ" : "Bài viết kèm ảnh"}
+Chất liệu được dùng:
+${bai.chatLieuNguon.split("\n")[0]}
+
+${laClip
+  ? `Đây là bài kèm CLIP. Caption phải viết ĐẦY ĐỦ 300-500 chữ, chứa TRỌN VẸN nội dung mà thẻ chữ định truyền tải — vì thẻ chữ trên clip chỉ hiện được tối đa 3 ý, phần còn lại người xem chỉ đọc được ở caption.`
+  : `Đây là Bài viết. Caption đầy đủ 300-500 chữ.`}
+
+QUAN TRỌNG: KHÔNG đặt link vào caption. Link sẽ được đăng ở bình luận đầu tiên (Facebook giảm reach bài có link ngoài trong caption). CTA trong caption chỉ mời hành động bằng lời, không kèm URL.
+
+Trả về ĐÚNG một object JSON, không giải thích, không dùng markdown code fence:
+{"caption": "toàn bộ nội dung bài đăng hoàn chỉnh, kể cả CTA và 3-5 hashtag cụ thể ở cuối"}`;
+}
+
+function promptTheChu(bai) {
+  return `Đây là caption đã viết xong cho một Clip của Tiara Edu:
+
+"""
+${bai.caption}
+"""
+
+Hãy RÚT ra nội dung thẻ chữ sẽ chạy trên clip, dựa đúng vào caption trên — không thêm ý mới.
+
+Quy cách bắt buộc:
+- cardTitle: tiêu đề ngắn, bắt mắt, tiếng Việt có dấu, có thể viết hoa toàn bộ.
+- cardItems: 3 ý (chỉ 3, không hơn — clip chỉ hiển thị được 3). Mỗi ý gồm heading dưới 10 chữ và detail một câu dưới 20 chữ.
+- Sắp ý gợi tò mò/hấp dẫn nhất lên trước.
+- cardNote: một câu đúc kết ngắn, để chuỗi rỗng nếu không cần.
+- nhanManh: true nếu nội dung mang tính thông báo/mốc thời gian quan trọng (sẽ dùng nền đỏ burgundy và nhạc nhóm thời sự), ngược lại false.
+- TUYỆT ĐỐI KHÔNG dùng emoji trong cardTitle/cardItems/cardNote — chữ do ffmpeg vẽ bằng font thường, emoji sẽ ra ô vuông trống.
+
+Trả về ĐÚNG một object JSON:
+{"cardTitle":"...","cardItems":[{"heading":"...","detail":"..."}],"cardNote":"...","nhanManh":false}`;
+}
+
+function promptLoiDoc(the) {
+  const y = (the.cardItems || []).slice(0, 3).map((i) => `${i.heading}: ${i.detail}`).join(" · ");
+  return `Viết lời đọc cho một clip ngắn của Tiara Edu, giọng cô giáo nói chuyện gần gũi với học sinh.
+
+Nội dung thẻ chữ trên clip:
+Tiêu đề: ${the.cardTitle}
+Ba ý: ${y}
+
+Yêu cầu: 40-55 chữ (khoảng 14-18 giây khi đọc tốc độ tự nhiên). Kể đúng nội dung ba ý trên, KHÔNG đọc máy móc từng gạch đầu dòng. Không hashtag, không nhắc "bấm vào link".
+
+Trả về ĐÚNG một object JSON:
+{"loiDoc": "..."}`;
+}
+
+// ==================== KIỂM RANH GIỚI CỨNG ====================
+// Gộp 5 bài một lệnh — 7 lệnh/tuần thay vì 35.
+//
+// Bộ kiểm này giờ là NGƯỜI GÁC CỔNG, không còn là cảnh báo: vì đã chốt "quá
+// 06:00 chưa duyệt thì tự duyệt nếu qua bộ kiểm", nó có quyền cho bài lên Page
+// mà không ai đọc. Vì vậy chặn phải chặt.
+async function kiemRanhGioi(lo) {
+  if (lo.length === 0) return;
+  const ds = lo.map((b, i) => `--- BÀI ${i + 1} (mục tiêu: ${b.mucTieu}) ---\n${b.caption}`).join("\n\n");
+  const prompt = `Bạn là người soát nội dung cuối cùng cho Tiara Edu — công ty định hướng nghề nghiệp cho học sinh 15-18 tuổi. Soát ${lo.length} bài dưới đây theo ĐÚNG các tiêu chí chặn, không thêm tiêu chí nào khác.
+
+CHẶN nếu bài vi phạm bất kỳ điều nào:
+1. Lộ tên riêng thật của người thân (chồng/con của tác giả) — chất liệu cá nhân phải được ẩn danh hoá thành "một bạn học sinh", "một gia đình Tiara Edu từng đồng hành".
+2. Có số liệu thị trường mà KHÔNG gọi đúng tên nguồn cụ thể. Nói lướt kiểu "theo thống kê", "nhiều nghiên cứu chỉ ra" mà không có tên nguồn = vi phạm.
+3. Kết luận bố mẹ sai / cổ hủ / không hiểu gì, hoặc có giọng mỉa mai bố mẹ, hoặc làm con thấy mình là nạn nhân còn bố mẹ là đối thủ.
+4. Nội dung gây tranh cãi mạnh, đụng tôn giáo/chính trị, không đúng thuần phong mỹ tục, hoặc không phù hợp hình ảnh người làm giáo dục.
+5. Sai bộ xưng hô: bài cho CON phải xưng "cô" gọi "con"; bài cho MẸ phải xưng "mình" gọi "bạn"/"mẹ". (Mục tiêu 1,2,3,4 là cho con. Mục tiêu 5,6 là cho mẹ.)
+6. Nhắc thẳng tên thuật ngữ NLP hoặc tên học thuật của nguyên lý tâm lý trong bài.
+7. Caption cụt giữa chừng, thiếu đầu thiếu đuôi, hoặc còn lẫn cú pháp JSON.
+
+KHÔNG chặn vì: độ dài lệch chuẩn, dùng emoji trong caption, cách chấm câu, hay khác biệt phong cách. Chỉ chặn đúng 7 điều trên.
+
+${ds}
+
+Trả về ĐÚNG một object JSON:
+{"ketQua":[{"bai":1,"dat":true,"viPham":""},{"bai":2,"dat":false,"viPham":"nêu ngắn gọn điều số mấy và vì sao"}]}`;
+
+  const kq = await hoiGemini(prompt, {
+    nhan: "Kiểm ranh giới cứng",
+    maxOutputTokens: NGAN_SACH_TOKEN.kiemDuyet,
+    json: true,
+    truongBatBuoc: ["ketQua"],
+    temperature: 0,
+  });
+  if (!kq) {
+    // Không kiểm được thì KHÔNG cho tự duyệt — bắt buộc Âu Dương đọc tay.
+    for (const b of lo) b.batBuocDuyetTay = true;
+    ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Không kiểm được ranh giới cứng", chiTiet: `${lo.length} bài sẽ phải duyệt tay, không được tự duyệt.` });
+    return;
+  }
+  for (const r of kq.duLieu.ketQua || []) {
+    const b = lo[(r.bai || 0) - 1];
+    if (b && r.dat === false) b.viPham = r.viPham || "không nêu lý do";
+  }
+}
+
+chay("Nội dung", main);

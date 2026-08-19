@@ -1,0 +1,50 @@
+name: Hàng ngày — Viết nội dung cho hôm sau
+
+on:
+  schedule:
+    - cron: "0 2 * * 1-5"   # 09:00 giờ VN, T2–T6 → viết cho hôm sau
+    - cron: "0 8 * * 6"     # 15:00 giờ VN, T7 → viết cho CN + T2
+  workflow_dispatch:
+    inputs:
+      ngay:
+        description: "Ngày cần viết, cách nhau bằng dấu phẩy (YYYY-MM-DD). Để trống = tự suy ra."
+        required: false
+        default: ""
+      dry_run:
+        description: "1 = chạy thử, in ra màn hình, không ghi Notion"
+        required: false
+        default: ""
+
+jobs:
+  noi-dung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_CHO_VIET: ${{ secrets.NOTION_DS_CHO_VIET }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+          CONTENT_DATES: ${{ github.event.inputs.ngay }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/noi-dung.mjs
+
+  viet-lai:
+    # Quét các dòng Âu Dương đã gợi ý sửa. Chạy cùng lịch cho đỡ tốn phút Actions.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+        run: node scripts/viet-lai.mjs

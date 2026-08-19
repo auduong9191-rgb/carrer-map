@@ -1,0 +1,55 @@
+name: Cuối tuần — Báo cáo rồi Kế hoạch
+
+on:
+  schedule:
+    - cron: "0 10 * * 5"   # T6 17:00 giờ VN — Báo cáo + hỏi mục tiêu tuần
+    - cron: "0 1 * * 6"    # T7 08:00 giờ VN — Kế hoạch
+  workflow_dispatch:
+    inputs:
+      chay_gi:
+        description: "bao-cao | ke-hoach | ca-hai"
+        required: false
+        default: "ca-hai"
+      start_date:
+        description: "Ngày bắt đầu kế hoạch (YYYY-MM-DD). Để trống = Chủ nhật kế tiếp."
+        required: false
+        default: ""
+
+env:
+  NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+  FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  NOTION_DS_KHO_CHU_DE: ${{ secrets.NOTION_DS_KHO_CHU_DE }}
+  NOTION_DS_KE_HOACH_TUAN: ${{ secrets.NOTION_DS_KE_HOACH_TUAN }}
+  NOTION_DS_CHO_VIET: ${{ secrets.NOTION_DS_CHO_VIET }}
+  NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+  NOTION_DS_LUU_TRU: ${{ secrets.NOTION_DS_LUU_TRU }}
+  NOTION_DS_KHO_TIEU_DE: ${{ secrets.NOTION_DS_KHO_TIEU_DE }}
+  NOTION_DS_CHI_THI: ${{ secrets.NOTION_DS_CHI_THI }}
+  NOTION_DS_CAU_HINH_TUAN: ${{ secrets.NOTION_DS_CAU_HINH_TUAN }}
+
+jobs:
+  bao-cao:
+    if: github.event.schedule == '0 10 * * 5' || github.event.inputs.chay_gi == 'bao-cao' || github.event.inputs.chay_gi == 'ca-hai'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: node scripts/bao-cao.mjs
+
+  ke-hoach:
+    # Chạy sau Báo cáo để đọc được chỉ thị điều chỉnh mới nhất.
+    needs: [bao-cao]
+    if: always() && (github.event.schedule == '0 1 * * 6' || github.event.inputs.chay_gi == 'ke-hoach' || github.event.inputs.chay_gi == 'ca-hai')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - env:
+          PLAN_START_DATE: ${{ github.event.inputs.start_date }}
+        run: node scripts/ke-hoach.mjs

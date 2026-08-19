@@ -1,16 +1,19 @@
 {
   "name": "tiara-edu-auto-content",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Bộ máy tự động cho Tiara Edu: tìm chất liệu mới, lên kế hoạch nội dung tuần vào Notion để duyệt, và đăng bài/clip lên Facebook Page đúng lịch.",
+  "description": "Bộ máy nội dung tự động cho Tiara Edu: nghe → kế hoạch → nội dung → duyệt → đăng → báo cáo.",
   "scripts": {
-    "research": "node scripts/research-listen.mjs",
-    "plan": "node scripts/weekly-plan.mjs",
-    "publish": "node scripts/daily-publish.mjs",
-    "report": "node scripts/weekly-report.mjs"
+    "nghe": "node scripts/nghe.mjs",
+    "ke-hoach": "node scripts/ke-hoach.mjs",
+    "noi-dung": "node scripts/noi-dung.mjs",
+    "dang": "node scripts/dang.mjs",
+    "bao-cao": "node scripts/bao-cao.mjs",
+    "viet-lai": "node scripts/viet-lai.mjs",
+    "bang-tin": "node scripts/bang-tin.mjs",
+    "do-nhac": "node scripts/tien-ich/do-nhac.mjs",
+    "thu-kho": "DRY_RUN=1 node scripts/noi-dung.mjs"
   },
-  "engines": {
-    "node": ">=20"
-  }
+  "engines": { "node": ">=20" }
 }

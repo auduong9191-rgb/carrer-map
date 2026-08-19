@@ -1,0 +1,72 @@
+name: Hàng ngày — Đăng bài đã duyệt
+
+on:
+  schedule:
+    - cron: "0 0 * * *"     # 07:00 giờ VN
+    - cron: "30 4 * * *"    # 11:30
+    - cron: "0 10 * * *"    # 17:00
+    - cron: "0 13 * * *"    # 20:00
+    - cron: "30 14 * * *"   # 21:30
+  workflow_dispatch:
+    inputs:
+      slot_time:
+        description: "Khung giờ (07:00 / 11:30 / 17:00 / 20:00 / 21:30). Để trống = tự đoán."
+        required: false
+        default: ""
+
+jobs:
+  dang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+
+      - name: Cài ffmpeg + font tiếng Việt
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          echo "CLIP_FONT_REGULAR_PATH=$(fc-match -f '%{file}' 'Noto Sans')" >> "$GITHUB_ENV"
+          echo "CLIP_FONT_BOLD_PATH=$(fc-match -f '%{file}' 'Noto Sans:style=Bold')" >> "$GITHUB_ENV"
+
+      - name: Xác định khung giờ
+        id: slot
+        run: |
+          if [ -n "${{ github.event.inputs.slot_time }}" ]; then
+            echo "value=${{ github.event.inputs.slot_time }}" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          case "${{ github.event.schedule }}" in
+            "0 0 * * *")   echo "value=07:00" >> "$GITHUB_OUTPUT" ;;
+            "30 4 * * *")  echo "value=11:30" >> "$GITHUB_OUTPUT" ;;
+            "0 10 * * *")  echo "value=17:00" >> "$GITHUB_OUTPUT" ;;
+            "0 13 * * *")  echo "value=20:00" >> "$GITHUB_OUTPUT" ;;
+            "30 14 * * *") echo "value=21:30" >> "$GITHUB_OUTPUT" ;;
+            *) echo "value=" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Đăng bài
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_KHO_CHU_DE: ${{ secrets.NOTION_DS_KHO_CHU_DE }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+          NOTION_DS_LUU_TRU: ${{ secrets.NOTION_DS_LUU_TRU }}
+          LINK_QUIZ: ${{ secrets.LINK_QUIZ }}
+          LINK_CHUYEN_TIEP: ${{ secrets.LINK_CHUYEN_TIEP }}
+          SLOT_TIME: ${{ steps.slot.outputs.value }}
+        run: node scripts/dang.mjs
+
+      - name: Cập nhật bảng tin
+        if: always()
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NOTION_DS_NOI_DUNG: ${{ secrets.NOTION_DS_NOI_DUNG }}
+          NOTION_DS_LUU_TRU: ${{ secrets.NOTION_DS_LUU_TRU }}
+          BANG_TIN_MODE: capnhat
+        run: node scripts/bang-tin.mjs
