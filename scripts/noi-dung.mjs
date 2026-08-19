@@ -30,6 +30,8 @@ async function main() {
   const ngayCanViet = xacDinhNgay(homNay);
   console.log(`Viết nội dung cho: ${ngayCanViet.join(", ")}`);
 
+  await donChuDeDaDuyet();
+
   console.log("1. Lấy các dòng đã duyệt chủ đề, đang chờ viết...");
   const rows = await docTatCa(DS.choViet, {
     filter: {
@@ -93,6 +95,44 @@ async function main() {
 
 // T7 viết cho CN + T2 (vì Chủ nhật Âu Dương không duyệt được).
 // T2–T6 viết cho hôm sau.
+// BƯỚC 0 — tự gom chủ đề đã duyệt từ bảng 1 sang bảng 2.
+//
+// Trước đây bước này phải làm tay: duyệt xong trên Notion còn phải tự kéo từng dòng
+// sang bảng "Chờ viết". 35 dòng mỗi tuần, tuần nào cũng làm — đúng loại việc vặt
+// khiến người ta bỏ cuộc sau vài tuần. Giờ Âu Dương chỉ cần đổi cột Trạng thái
+// (Notion cho sửa hàng loạt: bôi đen nhiều dòng rồi đổi một lần), phần chuyển bảng
+// để máy lo.
+//
+// Hỏng ở đây KHÔNG được làm chết cả lượt viết — chỉ cảnh báo rồi đi tiếp.
+async function donChuDeDaDuyet() {
+  console.log("0. Gom chủ đề đã duyệt từ bảng Kế hoạch sang bảng Chờ viết...");
+  try {
+    const rows = await docTatCa(DS.keHoachTuan, {
+      filter: { property: C.trangThai, select: { equals: TT.daDuyetChuDe } },
+    });
+    if (rows.length === 0) {
+      console.log("   -> không có dòng nào mới được duyệt");
+      return;
+    }
+    let ok = 0;
+    for (const r of rows) {
+      try {
+        await chuyenTrang(r.id, DS.choViet);
+        await capNhatTrang(r.id, { [C.trangThai]: propSelect(TT.choViet) });
+        ok++;
+      } catch (err) {
+        ghiCanhBao({
+          muc: "vua", nguon: "Nội dung", viec: "Không chuyển được chủ đề sang bảng Chờ viết",
+          chiTiet: `${layTitle(r.properties[C.tieuDe]).slice(0, 60)}: ${err.message}`,
+        });
+      }
+    }
+    console.log(`   -> đã chuyển ${ok}/${rows.length} chủ đề`);
+  } catch (err) {
+    ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Không đọc được bảng Kế hoạch tuần", chiTiet: err.message });
+  }
+}
+
 function xacDinhNgay(homNay) {
   const ghiDe = optionalEnv("CONTENT_DATES", "");
   if (ghiDe) return ghiDe.split(",").map((s) => s.trim()).filter(Boolean);

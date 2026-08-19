@@ -293,6 +293,7 @@ function phanBo({ batDau, soNgay, tyTrong, kho, deDanh, daDung, chiThi }) {
   const conLai = [...khe];
   const conLaiDeDanh = [...deDanh];
   const conTro = {};
+  const demGocNhin = {};   // đếm góc nhìn đã dùng trong tuần, để rải đều 8 góc
   const slots = [];
 
   for (let d = 0; d < soNgay; d++) {
@@ -309,7 +310,7 @@ function phanBo({ batDau, soNgay, tyTrong, kho, deDanh, daDung, chiThi }) {
       const taiDung = j !== -1 ? conLaiDeDanh.splice(j, 1)[0] : null;
 
       const chatLieu = chonChatLieu(kho, k.mucTieu, conTro);
-      const gocNhin = chonGocNhin({ chatLieu, daDung, tranh: taiDung?.gocNhinDaDung, chiThi });
+      const gocNhin = chonGocNhin({ chatLieu, daDung, tranh: taiDung?.gocNhinDaDung, chiThi, dem: demGocNhin });
 
       slots.push({
         ngayDang: ngay,
@@ -343,16 +344,29 @@ function chonChatLieu(kho, mucTieu, conTro) {
   return phu && phu.pageId !== chinh.pageId ? [chinh, phu] : [chinh];
 }
 
-function chonGocNhin({ chatLieu, daDung, tranh, chiThi }) {
+// LỖI A-23: bản cũ duyệt 8 góc nhìn theo THỨ TỰ CỐ ĐỊNH và lấy góc đầu tiên chưa
+// dùng với chất liệu đó. Chất liệu nào cũng mới → góc đầu danh sách luôn thắng.
+// Kế hoạch tuần 23/8 ra 12/35 bài "Số liệu", còn "So sánh thế hệ" và "Từ phía con"
+// KHÔNG XUẤT HIỆN LẦN NÀO. Cả tuần đọc như bản tin điểm chuẩn.
+//
+// Sửa: đếm số lần mỗi góc đã dùng TRONG TUẦN và luôn ưu tiên góc đang dùng ít nhất.
+// Chỉ thị từ báo cáo vẫn có tiếng nói, nhưng chỉ là điểm cộng/trừ chứ không còn
+// quyền quyết định tuyệt đối.
+function chonGocNhin({ chatLieu, daDung, tranh, chiThi, dem }) {
   const giam = new Set(chiThi.filter((c) => c.chieu === "Góc nhìn" && c.heSo < 1).map((c) => c.giaTri));
-  const tang = chiThi.filter((c) => c.chieu === "Góc nhìn" && c.heSo >= 1).map((c) => c.giaTri);
-  const thuTu = [...tang, ...TAM_GOC_NHIN.filter((g) => !tang.includes(g) && !giam.has(g)), ...giam];
+  const tang = new Set(chiThi.filter((c) => c.chieu === "Góc nhìn" && c.heSo >= 1).map((c) => c.giaTri));
   const id = chatLieu[0]?.pageId || "";
-  for (const g of thuTu) {
-    if (g === tranh) continue;
-    if (!daDung.has(`${id}|${g}`)) return g;
-  }
-  return thuTu.find((g) => g !== tranh) || TAM_GOC_NHIN[0];
+
+  const diem = (g) => (dem[g] || 0) + (tang.has(g) ? -1.5 : 0) + (giam.has(g) ? 1.5 : 0);
+
+  const ungVien = TAM_GOC_NHIN.filter((g) => g !== tranh);
+  const chuaDung = ungVien.filter((g) => !daDung.has(`${id}|${g}`));
+  const nguon = chuaDung.length ? chuaDung : ungVien;
+  nguon.sort((a, b) => diem(a) - diem(b) || TAM_GOC_NHIN.indexOf(a) - TAM_GOC_NHIN.indexOf(b));
+
+  const chon = nguon[0] || TAM_GOC_NHIN[0];
+  dem[chon] = (dem[chon] || 0) + 1;
+  return chon;
 }
 
 function dungCanCu(mucTieu, gocNhin, chiThi, taiDung) {
