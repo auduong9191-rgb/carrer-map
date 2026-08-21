@@ -170,6 +170,18 @@ export const TUYEN_DUNG_TSH = [
   "Dẫn tới test",
 ];
 
+// CHỈ BỐN CHỈ SỐ MÀ BÀI TEST MIỄN PHÍ TRẢ VỀ.
+// Chốt 21/8: nội dung thần số học phải bám đúng cái người đọc vừa nhận được ở test,
+// không nói lan sang 20 chỉ số khác (Chặng đỉnh cao, Thách thức, Nhân cách,
+// Tháng/Ngày cá nhân...). Bài nói về thứ họ không có trong tay là bài lạc phễu.
+// Muốn mở rộng sau này thì thêm tên vào đây, không phải sửa code.
+export const TSH_CHI_SO_DUNG_DUOC = [
+  "Đường đời",   // 33 mục
+  "Sứ mệnh",     // 23 mục
+  "Linh hồn",    // 13 mục
+  "Ngày sinh",   // 11 mục
+];
+
 // Chương nào của Master DB được phép ra bài công khai.
 // Bỏ Chương 6 (tư duy coaching) và Chương 7 (buổi học chuyên sâu) — đó là tài liệu
 // đào tạo nội bộ, đăng lên Page là lộ giáo trình.

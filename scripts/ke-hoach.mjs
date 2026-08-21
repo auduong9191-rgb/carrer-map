@@ -12,6 +12,7 @@
 // ============================================================================
 import {
   DS, C, CL, TT, TUYEN, MUC_TIEU_TUAN, TUYEN_DUNG_TSH, TSH_CHUONG_DUNG_DUOC,
+  TSH_CHI_SO_DUNG_DUOC,
   TRAN_CHAT_LIEU, TAM_GOC_NHIN, KHUNG_GIO, SO_BAI_MOI_NGAY,
   NGAN_SACH_TOKEN, NGUONG_MAU_TOI_THIEU, BIEN_DO_DIEU_CHINH, SO_LAN_BO_TOI_DA,
   HAN_DUNG_NGAY, LOAI_CO_HAN, nowVietnam, isoDateVietnam, congNgay, optionalEnv,
@@ -47,7 +48,13 @@ async function main() {
 
   console.log("2b. Đọc kho thần số học GEIN (Master DB)...");
   const khoTSH = await docKhoTSH();
-  console.log(`   -> ${khoTSH.length} mục thần số học dùng được cho tuyến ${TUYEN_DUNG_TSH.join(", ")}`);
+  console.log(`   -> ${khoTSH.length} mục thần số học (${TSH_CHI_SO_DUNG_DUOC.join(", ")}) cho tuyến ${TUYEN_DUNG_TSH.join(", ")}`);
+  if (khoTSH.length && khoTSH.length < 40) {
+    ghiCanhBao({
+      muc: "vua", nguon: "Kế hoạch", viec: "Kho thần số học hẹp",
+      chiTiet: `chỉ ${khoTSH.length} mục cho ~26 bài/tuần — sẽ lặp lại chất liệu trong vòng 2 tuần`,
+    });
+  }
   if (kho.dung.length < 10) {
     ghiCanhBao({ muc: "nang", nguon: "Kế hoạch", viec: "Kho chủ đề gần cạn", chiTiet: `chỉ còn ${kho.dung.length} chất liệu dùng được` });
   }
@@ -245,7 +252,12 @@ async function docKhoTSH() {
           diem: 0,
         };
       })
-      .filter((x) => x.tieuDe && x.suThat.length >= 150 && TSH_CHUONG_DUNG_DUOC.includes(x.chuong));
+      .filter((x) =>
+        x.tieuDe &&
+        x.suThat.length >= 150 &&
+        TSH_CHUONG_DUNG_DUOC.includes(x.chuong) &&
+        TSH_CHI_SO_DUNG_DUOC.includes(x.chiSo)
+      );
     // Xáo theo pageId để không phải tuần nào cũng ra đúng thứ tự Notion trả về.
     ds.sort((a, b) => (a.pageId < b.pageId ? -1 : 1));
     return ds;
