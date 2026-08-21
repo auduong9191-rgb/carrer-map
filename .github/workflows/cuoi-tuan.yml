@@ -1,5 +1,10 @@
 name: Cuối tuần — Báo cáo rồi Kế hoạch
 
+# 21/8: đổi ô "chay_gi" từ ô gõ chữ sang DANH SÁCH CHỌN.
+# Lý do: ô gõ chữ đã làm hỏng hai lần chạy — gõ sai một ký tự hoặc để trống là
+# cả hai job bị Skipped, job báo "thành công" trong 2 giây mà không làm gì.
+# Dropdown thì không gõ sai được.
+
 on:
   schedule:
     - cron: "0 10 * * 5"   # T6 17:00 giờ VN — Báo cáo + hỏi mục tiêu tuần
@@ -7,9 +12,14 @@ on:
   workflow_dispatch:
     inputs:
       chay_gi:
-        description: "bao-cao | ke-hoach | ca-hai"
-        required: false
-        default: "ca-hai"
+        description: "Chạy phần nào?"
+        required: true
+        type: choice
+        default: "Cả hai — Báo cáo rồi Kế hoạch"
+        options:
+          - "Cả hai — Báo cáo rồi Kế hoạch"
+          - "Chỉ Kế hoạch"
+          - "Chỉ Báo cáo"
       start_date:
         description: "Ngày bắt đầu kế hoạch (YYYY-MM-DD). Để trống = Chủ nhật kế tiếp."
         required: false
@@ -33,7 +43,10 @@ env:
 
 jobs:
   bao-cao:
-    if: github.event.schedule == '0 10 * * 5' || github.event.inputs.chay_gi == 'bao-cao' || github.event.inputs.chay_gi == 'ca-hai'
+    if: >-
+      github.event.schedule == '0 10 * * 5' ||
+      github.event.inputs.chay_gi == 'Chỉ Báo cáo' ||
+      github.event.inputs.chay_gi == 'Cả hai — Báo cáo rồi Kế hoạch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +57,12 @@ jobs:
   ke-hoach:
     # Chạy sau Báo cáo để đọc được chỉ thị điều chỉnh mới nhất.
     needs: [bao-cao]
-    if: always() && (github.event.schedule == '0 1 * * 6' || github.event.inputs.chay_gi == 'ke-hoach' || github.event.inputs.chay_gi == 'ca-hai')
+    if: >-
+      always() && (
+      github.event.schedule == '0 1 * * 6' ||
+      github.event.inputs.chay_gi == 'Chỉ Kế hoạch' ||
+      github.event.inputs.chay_gi == 'Cả hai — Báo cáo rồi Kế hoạch'
+      )
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -53,3 +71,15 @@ jobs:
       - env:
           PLAN_START_DATE: ${{ github.event.inputs.start_date }}
         run: node scripts/ke-hoach.mjs
+
+  # Chốt chặn: nếu không job nào chạy thì báo ĐỎ, đừng báo xanh im lặng.
+  # Hai lần trước hệ thống "thành công" trong 2-7 giây mà không làm gì cả.
+  canh-bao-rong:
+    needs: [bao-cao, ke-hoach]
+    if: always() && needs.bao-cao.result == 'skipped' && needs.ke-hoach.result == 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "Không job nào chạy. Giá trị chay_gi nhận được: '${{ github.event.inputs.chay_gi }}'"
+          echo "Phải khớp đúng một trong: 'Cả hai — Báo cáo rồi Kế hoạch' | 'Chỉ Kế hoạch' | 'Chỉ Báo cáo'"
+          exit 1
