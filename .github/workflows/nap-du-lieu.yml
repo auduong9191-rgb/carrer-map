@@ -1,0 +1,25 @@
+name: Nạp dữ liệu Thần số học GEIN
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Chạy thử, không ghi Notion (1 = có, để trống = ghi thật)"
+        required: false
+        default: "1"
+jobs:
+  nap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: 1. Nạp 228 mục vào Thư viện Thần số học GEIN (dùng chung workspace)
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/tien-ich/nap-thu-vien-tsh.mjs
+      - name: 2. Trích 115 mục (10 chỉ số báo cáo) sang bảng riêng 0b của Tiara Edu
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: node scripts/tien-ich/trich-xuat-tsh.mjs
