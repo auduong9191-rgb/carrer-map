@@ -13,7 +13,9 @@
     "viet-lai": "node scripts/viet-lai.mjs",
     "bang-tin": "node scripts/bang-tin.mjs",
     "do-nhac": "node scripts/tien-ich/do-nhac.mjs",
-    "thu-kho": "DRY_RUN=1 node scripts/noi-dung.mjs"
+    "thu-kho": "DRY_RUN=1 node scripts/noi-dung.mjs",
+    "nap-tsh": "node scripts/tien-ich/nap-thu-vien-tsh.mjs",
+    "trich-xuat-tsh": "node scripts/tien-ich/trich-xuat-tsh.mjs"
   },
   "engines": { "node": ">=20" }
 }

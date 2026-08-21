@@ -33,6 +33,8 @@ export const DS = {
   goiYSua:     optionalEnv("NOTION_DS_GOI_Y_SUA",     "d81cc78d-01ba-447e-9c47-fd61e9e3189d"), // 6 · Gợi ý sửa
   luuTru:      optionalEnv("NOTION_DS_LUU_TRU",       "da99a41a-e869-4bdd-b53a-d486bf70c76f"), // 7 · Lưu trữ đã đăng
   cauHinhTuan: optionalEnv("NOTION_DS_CAU_HINH_TUAN", "2d68bf09-2a11-4955-8f67-8b5b482270a4"),
+  thuVienTSH: optionalEnv("NOTION_DS_THU_VIEN_TSH", "9c3f49fb-4690-45bf-a8e6-ecb6b6389361"), // Thư viện GEIN — 228 mục, dùng chung workspace
+  trichXuatTSH: optionalEnv("NOTION_DS_TRICH_XUAT_TSH", "22a9af42-8a2d-4f4b-a5d4-f0c0739c4c3a"), // 0b · 115 mục đã lọc, riêng Tiara Edu
 };
 
 export const NOTION_PARENT_PAGE_ID = optionalEnv(
