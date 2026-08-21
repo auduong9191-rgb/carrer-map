@@ -330,8 +330,17 @@ ${ch.ghiChu}
 ${CHUYEN_DOI}
 ${ch.mucTieuTuan ? `Mục tiêu tuần này: ${ch.mucTieuTuan} — ${TUONG_TAC_THEO_MUC_TIEU[ch.mucTieuTuan] || ""}` : ""}
 ${laClip
-  ? `Đây là bài kèm CLIP. Caption phải viết ĐẦY ĐỦ ${ch.doDai || "300-500 chữ"}, chứa TRỌN VẸN nội dung mà thẻ chữ định truyền tải — vì thẻ chữ trên clip chỉ hiện được tối đa 3 ý, phần còn lại người xem chỉ đọc được ở caption.`
-  : `Đây là Bài viết. Caption đầy đủ ${ch.doDai || "300-500 chữ"}.`}
+  ? `Đây là bài kèm CLIP. Nội dung chính nằm ở THẺ CHỮ TRÊN CLIP, không phải ở caption.
+
+  MẶC ĐỊNH: caption NGẮN, 80-150 chữ. Một câu hook, một hai câu nói thêm cái mà thẻ chữ
+  không kịp nói, rồi CTA. KHÔNG kể lại toàn bộ nội dung clip bằng chữ — người xem đã xem
+  clip rồi, đọc lại lần nữa là thừa. KHÔNG viết một câu chuyện riêng ở caption rồi clip lại
+  nói chuyện khác — như vậy là tiêu hai ý tưởng cho một bài.
+
+  CHỈ viết caption dài (250-400 chữ) khi chất liệu có nhiều ý mà 3 thẻ chữ không chứa hết.
+  Khi đó BẮT BUỘC mở caption bằng một câu dẫn người xem đọc tiếp, ví dụ "Phần quan trọng
+  nhất không nằm trong clip — đọc tiếp ở đây:". Không có câu dẫn đó thì viết ngắn.`
+  : `Đây là Bài viết. Caption đầy đủ ${ch.doDai || "300-500 chữ"} — đây là nơi phân tích sâu.`}
 ${ch.tongGiong ? `Tông giọng nhấn mạnh tuần này: ${ch.tongGiong}. Vẫn giữ nguyên mọi ranh giới ở phần văn phong — đây là nhấn mạnh, KHÔNG phải quyền vượt luật.` : ""}
 
 === CHỈ ĐƯỢC DÙNG TƯ LIỆU ĐƯỢC CẤP ===
@@ -356,7 +365,7 @@ Quy cách bắt buộc:
 - cardTitle: tiêu đề ngắn, bắt mắt, tiếng Việt có dấu, có thể viết hoa toàn bộ.
 - cardItems: 3 ý (chỉ 3, không hơn — clip chỉ hiển thị được 3). Mỗi ý gồm heading dưới 10 chữ và detail một câu dưới 20 chữ.
 - Sắp ý gợi tò mò/hấp dẫn nhất lên trước.
-- cardNote: một câu đúc kết ngắn, để chuỗi rỗng nếu không cần.
+- cardNote: một câu đúc kết ngắn, để chuỗi rỗng nếu không cần. NẾU caption trên dài hơn 250 chữ (tức là còn nội dung mà 3 thẻ không chứa hết) thì cardNote phải là câu dẫn người xem xuống caption, ví dụ "Còn một điều nữa — đọc ở phần mô tả".
 - nhanManh: true nếu nội dung mang tính thông báo/mốc thời gian quan trọng (sẽ dùng nền đỏ burgundy và nhạc nhóm thời sự), ngược lại false.
 - TUYỆT ĐỐI KHÔNG dùng emoji trong cardTitle/cardItems/cardNote — chữ do ffmpeg vẽ bằng font thường, emoji sẽ ra ô vuông trống.
 

@@ -244,7 +244,8 @@ export const SO_BAI_MOI_NGAY = KHUNG_GIO.length;
 export const NGAN_SACH_TOKEN = {
   tieuDe: 4000,          // 5 tiêu đề của 1 ngày — đầu ra ~200 token, còn lại là phần nghĩ
   captionBaiViet: 6000,
-  captionClip: 5000,
+  captionClip: 3000,     // 21/8: hạ từ 5000. Caption clip mặc định chỉ 80-150 chữ —
+                         // nội dung chính nằm ở thẻ chữ, caption không kể lại clip.
   theChu: 4000,          // rút thẻ chữ từ caption đã viết
   loiDoc: 3000,
   kiemDuyet: 6000,       // gộp lô 5 bài 1 lệnh — nghĩ nhiều nhất trong cả hệ thống
