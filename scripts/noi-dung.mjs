@@ -30,8 +30,11 @@ async function main() {
   const ngayCanViet = xacDinhNgay(homNay);
   console.log(`Viết nội dung cho: ${ngayCanViet.join(", ")}`);
 
-  const mucTieuTuan = await docMucTieuTuan();
-  console.log(`Mục tiêu tuần: ${mucTieuTuan || "(chưa đặt)"}`);
+  const ch = await docCauHinhTuan();
+  console.log(`Mục tiêu tuần: ${ch.mucTieuTuan || "(chưa đặt)"}`);
+  if (ch.ghiChu) console.log(`Ghi chú định hướng: ${ch.ghiChu}`);
+  if (ch.tongGiong) console.log(`Tông giọng tuần này: ${ch.tongGiong}`);
+  if (ch.doDai) console.log(`Độ dài caption: ${ch.doDai}`);
 
   const daGom = await donChuDeDaDuyet();
 
@@ -93,7 +96,7 @@ async function main() {
     bai.coGiongDoc = coGiong.has(i);
     console.log(`   [${i + 1}/${baiCanViet.length}] ${bai.dinhDang} · ${bai.ngayDang} ${bai.gioDang} · ${bai.tieuDe.slice(0, 40)}`);
     try {
-      const ok = await vietMotBai(bai, mucTieuTuan);
+      const ok = await vietMotBai(bai, ch);
       if (ok) daXong.push(bai);
     } catch (err) {
       ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Bài viết hỏng", chiTiet: `${bai.ngayDang} ${bai.gioDang}: ${err.message}` });
@@ -180,12 +183,23 @@ function xacDinhNgay(homNay) {
 // Mục tiêu tuần phải tới được cả khâu VIẾT, không chỉ khâu lên kế hoạch. Nó quyết
 // CTA cuối bài: tuần "Tăng click vào link" thì mọi bài phải đẩy về link test, tuần
 // "Tăng tương tác" thì kết bằng câu hỏi mở.
-async function docMucTieuTuan() {
+// 21/8: ba ô "Ghi chú định hướng tuần", "Tông giọng", "Độ dài caption" trước nay
+// KHÔNG AI ĐỌC ở khâu viết. Âu Dương điền "500-700 chữ, chi tiết hơn" vào Notion
+// thì bài vẫn ra 300-500 chữ như cũ — cùng bệnh với ô mục tiêu tuần.
+// Nay nối cả bốn ô vào khâu viết.
+async function docCauHinhTuan() {
+  const rong = { mucTieuTuan: "", ghiChu: "", tongGiong: "", doDai: "" };
   try {
-    const rows = await docTatCa(DS.cauHinhTuan, { page_size: 1 });
-    const mt = laySelect(rows[0]?.properties?.["Mục tiêu tuần"]) || "";
-    return mt in MUC_TIEU_TUAN ? mt : "";
-  } catch { return ""; }
+    const p = (await docTatCa(DS.cauHinhTuan, { page_size: 1 }))[0]?.properties;
+    if (!p) return rong;
+    const mt = laySelect(p["Mục tiêu tuần"]) || "";
+    return {
+      mucTieuTuan: mt in MUC_TIEU_TUAN ? mt : "",
+      ghiChu: layText(p["Ghi chú định hướng tuần"]) || "",
+      tongGiong: layText(p["Tông giọng / phong cách nhấn mạnh"]) || "",
+      doDai: layText(p["Độ dài caption mong muốn"]) || "",
+    };
+  } catch { return rong; }
 }
 
 // KHÔNG viết lại CTA ở đây. Hook và CTA đã có sẵn trong writing-style.md, chia
@@ -236,14 +250,14 @@ async function danhDauLoi(bai, lyDo) {
 }
 
 // ==================== VIẾT MỘT BÀI ====================
-async function vietMotBai(bai, mucTieuTuan = "") {
+async function vietMotBai(bai, ch = {}) {
   const soMucTieu = TUYEN.find((t) => t.ten === bai.tuyen)?.id;
   if (!soMucTieu) throw new Error(`Không nhận ra tuyến nội dung "${bai.tuyen}"`);
   const vanPhong = await vanPhongChoBai({ mucTieu: soMucTieu, gocNhin: bai.gocNhin });
   const laClip = bai.dinhDang === "Clip";
 
   // --- Bước A: caption ---
-  const capt = await hoiGemini(promptCaption(bai, vanPhong, laClip, mucTieuTuan), {
+  const capt = await hoiGemini(promptCaption(bai, vanPhong, laClip, ch), {
     nhan: `Caption ${bai.gioDang}`,
     maxOutputTokens: laClip ? NGAN_SACH_TOKEN.captionClip : NGAN_SACH_TOKEN.captionBaiViet,
     json: true,
@@ -289,7 +303,7 @@ async function vietMotBai(bai, mucTieuTuan = "") {
   return true;
 }
 
-function promptCaption(bai, vanPhong, laClip, mucTieuTuan) {
+function promptCaption(bai, vanPhong, laClip, ch = {}) {
   return `Bạn viết caption cho một bài đăng Facebook của Tiara Edu. Viết ĐÚNG văn phong dưới đây, không viết theo giọng AI/copywriter thông thường.
 
 === VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
@@ -305,13 +319,17 @@ Chất liệu được dùng — VIẾT LẠI hoàn toàn theo văn phong trên.
 """
 ${bai.chatLieuNguon}
 """
-
+${ch.ghiChu ? `
+=== ĐỊNH HƯỚNG TUẦN NÀY (Âu Dương ghi, bám sát) ===
+${ch.ghiChu}
+` : ""}
 === CTA ===
 ${CHUYEN_DOI}
-${mucTieuTuan ? `Mục tiêu tuần này: ${mucTieuTuan} — ${TUONG_TAC_THEO_MUC_TIEU[mucTieuTuan] || ""}` : ""}
+${ch.mucTieuTuan ? `Mục tiêu tuần này: ${ch.mucTieuTuan} — ${TUONG_TAC_THEO_MUC_TIEU[ch.mucTieuTuan] || ""}` : ""}
 ${laClip
-  ? `Đây là bài kèm CLIP. Caption phải viết ĐẦY ĐỦ 300-500 chữ, chứa TRỌN VẸN nội dung mà thẻ chữ định truyền tải — vì thẻ chữ trên clip chỉ hiện được tối đa 3 ý, phần còn lại người xem chỉ đọc được ở caption.`
-  : `Đây là Bài viết. Caption đầy đủ 300-500 chữ.`}
+  ? `Đây là bài kèm CLIP. Caption phải viết ĐẦY ĐỦ ${ch.doDai || "300-500 chữ"}, chứa TRỌN VẸN nội dung mà thẻ chữ định truyền tải — vì thẻ chữ trên clip chỉ hiện được tối đa 3 ý, phần còn lại người xem chỉ đọc được ở caption.`
+  : `Đây là Bài viết. Caption đầy đủ ${ch.doDai || "300-500 chữ"}.`}
+${ch.tongGiong ? `Tông giọng nhấn mạnh tuần này: ${ch.tongGiong}. Vẫn giữ nguyên mọi ranh giới ở phần văn phong — đây là nhấn mạnh, KHÔNG phải quyền vượt luật.` : ""}
 
 === CHỈ ĐƯỢC DÙNG TƯ LIỆU ĐƯỢC CẤP ===
 Mọi số liệu, thực trạng, nghiên cứu, tên tổ chức, trích dẫn xuất hiện trong bài PHẢI có sẵn trong phần chất liệu ở trên hoặc trong phần văn phong. TUYỆT ĐỐI không lấy thêm thông tin từ kiến thức nền của bạn, không viện dẫn "theo một nghiên cứu", "thống kê cho thấy", "các chuyên gia nói" khi chất liệu không có. Thiếu số liệu thì viết bài không có số liệu — thà nhạt còn hơn sai nguồn. Tiara Edu là công ty giáo dục, một con số bịa là mất uy tín thật.
