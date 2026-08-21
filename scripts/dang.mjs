@@ -47,6 +47,10 @@ async function main() {
 
   if (rows.length === 0) {
     console.log("Không có bài nào cho khung giờ này. Dừng, không đăng gì.");
+    await canhBaoNgay({
+      nguon: "Đăng", viec: "Bỏ lỡ khung giờ — không có bài nào sẵn sàng",
+      chiTiet: `${homNay} ${khung} — bảng "Nội dung tuần này" không có dòng nào khớp ngày/giờ này. Kiểm tra agent Viết nội dung có đang chạy đúng không.`,
+    });
     return;
   }
   // LỖI A-14: bản cũ dùng page_size:1 không sort — gặp trùng thì lấy đại một dòng.
@@ -75,6 +79,14 @@ async function main() {
 
   if (bai.trangThai !== TT.daDuyet) {
     console.log(`Trạng thái "${bai.trangThai}" — không đăng.`);
+    // Đã đăng rồi (chạy trùng/chạy tay lại) thì im lặng — không phải sự cố.
+    // Mọi trạng thái khác (Lỗi, Chờ viết, Bỏ...) ở đúng giờ đăng là bất thường, phải báo.
+    if (bai.trangThai !== TT.daDang) {
+      await canhBaoNgay({
+        nguon: "Đăng", viec: "Bỏ lỡ khung giờ — bài chưa sẵn sàng để đăng",
+        chiTiet: `${homNay} ${khung} — "${bai.tieuDe}" đang ở trạng thái "${bai.trangThai}", không phải "Đã duyệt". Kiểm tra lại bảng Nội dung.`,
+      });
+    }
     return;
   }
   if (!bai.caption) {
