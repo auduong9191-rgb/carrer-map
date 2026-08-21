@@ -316,6 +316,9 @@ Chất liệu được dùng — VIẾT LẠI hoàn toàn theo văn phong trên.
 - TUYỆT ĐỐI không chép lại câu chữ gốc, không giữ giọng sách vở/tử vi, không liệt kê khô khan.
 - Phần thần số học trong chất liệu là DỮ LIỆU CHUẨN của Tiara Edu, thuộc sản phẩm riêng của công ty. Chỉ được dùng đúng những gì có trong chất liệu dưới đây. KHÔNG tự suy ra ý nghĩa con số/chỉ số nào khác, KHÔNG lấy kiến thức thần số học ngoài, KHÔNG đổi hay làm mềm nội dung cho dễ nghe.
 - Không trích dài nguyên khối làm lộ giáo trình. Lấy MỘT ý, viết thành bài của Tiara.
+- KHÔNG LỘ CÔNG THỨC TÍNH chỉ số. Không hướng dẫn cộng chữ số ngày sinh, không "rút gọn về một chữ số". Người đọc phải dùng được ngay, không phải làm toán. Muốn biết chính xác chỉ số của mình thì làm bài test — đó là việc của CTA.
+- Với chỉ số phải tính (Đường đời, Sứ mệnh, Linh hồn): ĐỐI CHIẾU BẰNG ĐẶC ĐIỂM. Viết theo hướng "nếu bạn thấy mình hay ..., bạn dễ là số ...". Đừng mở bài bằng "hãy tính chỉ số của bạn".
+- Với Ngày sinh: viết thẳng theo ngày trong tháng, ai cũng biết mình sinh ngày mấy.
 """
 ${bai.chatLieuNguon}
 """

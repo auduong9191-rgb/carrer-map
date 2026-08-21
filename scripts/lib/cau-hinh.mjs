@@ -198,11 +198,30 @@ export const TRAN_CHAT_LIEU = { chinh: 1100, phu: 500 };
 
 // Góc nhìn nào KHÔNG được ghép với chất liệu thần số học.
 //
-// "Số liệu" + thần số học = cỗ máy bịa thống kê. Kế hoạch tuần 23/8 đẻ ra
-// "Thống kê mức độ khao khát trải nghiệm của học sinh mang chỉ số linh hồn 5" —
-// không có thống kê nào như vậy tồn tại. Tiara Edu là công ty giáo dục, một con số
-// bịa là mất uy tín thật. Chặn ở tầng phân bổ, đừng trông chờ prompt tự kiềm.
-export const GOC_NHIN_CAM_VOI_TSH = ["Số liệu"];
+// Tám góc nhìn được thiết kế cho chất liệu thị trường lao động. Ép vào MỘT con số
+// thì ra câu vô nghĩa — kế hoạch 23/8 đẻ ra "So sánh góc nhìn định hướng tương lai
+// giữa các thế hệ qua chỉ số 22". Một chỉ số thì lấy gì mà so sánh thế hệ.
+//
+//   Số liệu       -> bịa thống kê. Thần số học không có số liệu.
+//   So sánh thế hệ -> một con số không có "thời bố mẹ" để đối chiếu.
+//   Hậu quả       -> chiếu "3 năm nữa ra sao" từ con số là đoán vận mệnh, đã bị cấm.
+//
+// Năm góc còn lại đủ dùng: Cơ chế · Câu chuyện · Hành động · Từ phía con · Phản biện.
+export const GOC_NHIN_CAM_VOI_TSH = ["Số liệu", "So sánh thế hệ", "Hậu quả"];
+
+// BỐN KIỂU CLIP THẦN SỐ HỌC — xoay vòng, mỗi clip nhận đúng một kiểu.
+// Clip là để kéo reach, không phải để giảng bài.
+export const KIEU_CLIP_TSH = [
+  { ten: "Nhận mặt",     mota: "Nêu 3 dấu hiệu để người xem tự nhận ra mình thuộc nhóm số này", vd: "3 dấu hiệu cho thấy bạn là Đường đời 8" },
+  { ten: "Nghề hợp",     mota: "Nói thẳng nhóm số này hợp làm nghề gì",                          vd: "Sinh ngày 4 thì hợp nghề gì?" },
+  { ten: "Điểm mạnh ẩn", mota: "Chỉ ra thế mạnh mà chính người đó thường không nhận ra",         vd: "Thế mạnh mà Linh hồn 6 thường không biết mình có" },
+  { ten: "Hiểu lầm",     mota: "Lật lại một điều người ta hay hiểu sai về nhóm số này",          vd: "Đường đời 5 hay bị nói là ham chơi — thật ra không phải" },
+];
+
+// Chỉ số KHÔNG phải tính: người đọc nhìn là biết ngay.
+// Ngày sinh thì ai cũng biết mình sinh ngày mấy — viết thẳng theo ngày, chia mỗi
+// clip 10 ngày sinh (1-10, 11-20, 21-31) cho đủ tháng.
+export const TSH_KHONG_CAN_TINH = ["Ngày sinh"];
 
 export const TAM_GOC_NHIN = [
   "Số liệu", "Cơ chế", "Hậu quả", "Phản biện",

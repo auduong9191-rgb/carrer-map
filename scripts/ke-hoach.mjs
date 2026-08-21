@@ -12,7 +12,7 @@
 // ============================================================================
 import {
   DS, C, CL, TT, TUYEN, MUC_TIEU_TUAN, TUYEN_DUNG_TSH, TSH_CHUONG_DUNG_DUOC,
-  TSH_CHI_SO_DUNG_DUOC, GOC_NHIN_CAM_VOI_TSH,
+  TSH_CHI_SO_DUNG_DUOC, GOC_NHIN_CAM_VOI_TSH, KIEU_CLIP_TSH, TSH_KHONG_CAN_TINH,
   TRAN_CHAT_LIEU, TAM_GOC_NHIN, KHUNG_GIO, SO_BAI_MOI_NGAY,
   NGAN_SACH_TOKEN, NGUONG_MAU_TOI_THIEU, BIEN_DO_DIEU_CHINH, SO_LAN_BO_TOI_DA,
   HAN_DUNG_NGAY, LOAI_CO_HAN, nowVietnam, isoDateVietnam, congNgay, optionalEnv,
@@ -393,6 +393,7 @@ function phanBo({ batDau, soNgay, tyTrong, kho, khoTSH, deDanh, daDung, chiThi }
   const conLaiDeDanh = [...deDanh];
   const conTro = {};
   const demGocNhin = {};   // đếm góc nhìn đã dùng trong tuần, để rải đều 8 góc
+  const demKieuClip = { n: 0 };  // xoay vòng 4 kiểu clip thần số học
   const slots = [];
 
   for (let d = 0; d < soNgay; d++) {
@@ -411,10 +412,19 @@ function phanBo({ batDau, soNgay, tyTrong, kho, khoTSH, deDanh, daDung, chiThi }
       const chatLieu = chonChatLieu(kho, khoTSH, k.tuyen, conTro);
       const gocNhin = chonGocNhin({ chatLieu, daDung, tranh: taiDung?.gocNhinDaDung, chiThi, dem: demGocNhin });
 
+      // Clip dùng chất liệu thần số học thì nhận thêm một KIỂU CLIP, xoay vòng đều.
+      const laTSH = chatLieu.some((f) => f.nguon === "TSH");
+      let kieuClip = null;
+      if (laTSH && k.dinhDang === "Clip") {
+        kieuClip = KIEU_CLIP_TSH[demKieuClip.n % KIEU_CLIP_TSH.length];
+        demKieuClip.n++;
+      }
+
       slots.push({
         ngayDang: ngay,
         gioDang: gio,
         dinhDang: k.dinhDang,
+        kieuClip,
         tuyenSo: k.tuyen.id,
         tuyenTen: k.tuyen.ten,
         gocNhin,
@@ -494,7 +504,8 @@ function dungCanCu(tuyen, gocNhin, chiThi, taiDung) {
 async function vietTieuDe(ngay, ds, mucTieuTuan, ghiChuTuan) {
   const mota = ds.map((s, i) => {
     const cl = s.chatLieu.map((f) => `${f.tieuDe} — ${f.suThat.slice(0, 180)}`).join(" / ");
-    return `${i + 1}. [${s.dinhDang}] Tuyến: ${s.tuyenTen} · Góc nhìn: ${s.gocNhin}\n   Chất liệu: ${cl || "(chưa có)"}`;
+    const kieu = s.kieuClip ? ` · KIỂU CLIP: ${s.kieuClip.ten} — ${s.kieuClip.mota}. Mẫu: "${s.kieuClip.vd}"` : "";
+    return `${i + 1}. [${s.dinhDang}] Tuyến: ${s.tuyenTen} · Góc nhìn: ${s.gocNhin}${kieu}\n   Chất liệu: ${cl || "(chưa có)"}`;
   }).join("\n");
 
   const prompt = `Bạn đặt tiêu đề cho ${ds.length} bài đăng Facebook của Tiara Edu — công ty định hướng nghề nghiệp cho học sinh 15-18 tuổi tại Việt Nam.
@@ -509,6 +520,26 @@ Tiêu đề dùng để Âu Dương DUYỆT CHỦ ĐỀ, và sau đó dẫn hư�
 - CẤM bịa số liệu. Không đặt tiêu đề kiểu "Thống kê...", "Số liệu cho thấy...", "Nghiên cứu chỉ ra..." trừ khi chất liệu của bài đó có con số thật. Thần số học KHÔNG có thống kê.
 - CẤM giọng tâm linh khi bài dùng chất liệu thần số học. Không dùng "trường năng lượng", "chuyển hóa năng lượng", "khai mở tiềm năng", "rung động", "vũ trụ". Tiara Edu nói chuyện chọn ngành, cách học và hiểu bản thân — không phải xem bói.
 - Chỉ số thần số học phải luôn neo vào CHỌN NGHỀ / CÁCH HỌC / HIỂU BẢN THÂN. Tiêu đề chỉ nói về con số mà không nói nó giúp gì cho việc học và chọn ngành là tiêu đề hỏng.
+
+HAI ĐỊNH DẠNG VIẾT KHÁC HẲN NHAU:
+- [Clip] ĐƠN GIẢN, NGẮN, GỢI TÒ MÒ. Việc của clip là kéo người xem, không phải giảng bài.
+  Nói đúng MỘT chỉ số với MỘT con số. Các dạng chạy tốt:
+  "3 dấu hiệu cho thấy bạn là Đường đời 8" · "Sinh ngày 4 thì hợp nghề gì?"
+  · "Thế mạnh mà Linh hồn 6 thường không biết mình có"
+  · "Đường đời 5 hay bị nói là ham chơi — thật ra không phải"
+  KHÔNG đặt tiêu đề clip dài dòng, nhiều mệnh đề, hay ghép hai ba con số vào một câu.
+- [Bài viết] PHÂN TÍCH SÂU HƠN. Được phép đi vào cơ chế, nhiều tầng, dẫn từ đặc điểm
+  sang nhóm ngành cụ thể, hoặc nói với bố mẹ về con mang chỉ số đó.
+
+BA LUẬT VỀ CHỈ SỐ — sai là bài vô dụng với người xem:
+1. KHÔNG LỘ CÔNG THỨC TÍNH. Không "cộng các chữ số ngày sinh lại", không "rút gọn về
+   một chữ số". Người xem phải tiêu thụ được ngay, không phải làm toán.
+2. NGÀY SINH thì viết thẳng theo ngày — ai cũng biết mình sinh ngày mấy, không cần tính.
+   Gom mỗi clip 10 ngày sinh cho đủ tháng: "Sinh ngày 1 đến 10 hợp nghề gì?" ·
+   "Sinh ngày 11 đến 20..." · "Sinh ngày 21 đến 31...".
+3. CÁC CHỈ SỐ PHẢI TÍNH (Đường đời, Sứ mệnh, Linh hồn) thì ĐỐI CHIẾU BẰNG ĐẶC ĐIỂM
+   TRƯỚC, đừng bắt người ta tính. Đặt tiêu đề theo hướng "nếu bạn thấy mình như thế
+   này thì bạn dễ là số ...". Muốn biết chính xác thì làm bài test — đó là việc của CTA.
 
 Danh sách bài trong ngày ${ngay}:
 ${mota}
