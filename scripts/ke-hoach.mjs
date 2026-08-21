@@ -12,7 +12,7 @@
 // ============================================================================
 import {
   DS, C, CL, TT, TUYEN, MUC_TIEU_TUAN, TUYEN_DUNG_TSH, TSH_CHUONG_DUNG_DUOC,
-  TSH_CHI_SO_DUNG_DUOC,
+  TSH_CHI_SO_DUNG_DUOC, GOC_NHIN_CAM_VOI_TSH,
   TRAN_CHAT_LIEU, TAM_GOC_NHIN, KHUNG_GIO, SO_BAI_MOI_NGAY,
   NGAN_SACH_TOKEN, NGUONG_MAU_TOI_THIEU, BIEN_DO_DIEU_CHINH, SO_LAN_BO_TOI_DA,
   HAN_DUNG_NGAY, LOAI_CO_HAN, nowVietnam, isoDateVietnam, congNgay, optionalEnv,
@@ -459,18 +459,22 @@ function chonChatLieu(kho, khoTSH, tuyen, conTro) {
 // Chỉ thị từ báo cáo vẫn có tiếng nói, nhưng chỉ là điểm cộng/trừ chứ không còn
 // quyền quyết định tuyệt đối.
 function chonGocNhin({ chatLieu, daDung, tranh, chiThi, dem }) {
+  // Chất liệu thần số học thì loại thẳng các góc nhìn sinh ra tin bịa.
+  const laTSH = chatLieu.some((f) => f.nguon === "TSH");
   const giam = new Set(chiThi.filter((c) => c.chieu === "Góc nhìn" && c.heSo < 1).map((c) => c.giaTri));
   const tang = new Set(chiThi.filter((c) => c.chieu === "Góc nhìn" && c.heSo >= 1).map((c) => c.giaTri));
   const id = chatLieu[0]?.pageId || "";
 
   const diem = (g) => (dem[g] || 0) + (tang.has(g) ? -1.5 : 0) + (giam.has(g) ? 1.5 : 0);
 
-  const ungVien = TAM_GOC_NHIN.filter((g) => g !== tranh);
+  const ungVien = TAM_GOC_NHIN.filter(
+    (g) => g !== tranh && !(laTSH && GOC_NHIN_CAM_VOI_TSH.includes(g))
+  );
   const chuaDung = ungVien.filter((g) => !daDung.has(`${id}|${g}`));
   const nguon = chuaDung.length ? chuaDung : ungVien;
   nguon.sort((a, b) => diem(a) - diem(b) || TAM_GOC_NHIN.indexOf(a) - TAM_GOC_NHIN.indexOf(b));
 
-  const chon = nguon[0] || TAM_GOC_NHIN[0];
+  const chon = nguon[0] || ungVien[0] || TAM_GOC_NHIN[0];
   dem[chon] = (dem[chon] || 0) + 1;
   return chon;
 }
@@ -502,6 +506,9 @@ Tiêu đề dùng để Âu Dương DUYỆT CHỦ ĐỀ, và sau đó dẫn hư�
 - KHÔNG kết luận bố mẹ sai/cổ hủ.
 - Phải khác nhau rõ rệt giữa các bài, không được na ná.
 - Bám đúng góc nhìn đã chỉ định cho từng bài.
+- CẤM bịa số liệu. Không đặt tiêu đề kiểu "Thống kê...", "Số liệu cho thấy...", "Nghiên cứu chỉ ra..." trừ khi chất liệu của bài đó có con số thật. Thần số học KHÔNG có thống kê.
+- CẤM giọng tâm linh khi bài dùng chất liệu thần số học. Không dùng "trường năng lượng", "chuyển hóa năng lượng", "khai mở tiềm năng", "rung động", "vũ trụ". Tiara Edu nói chuyện chọn ngành, cách học và hiểu bản thân — không phải xem bói.
+- Chỉ số thần số học phải luôn neo vào CHỌN NGHỀ / CÁCH HỌC / HIỂU BẢN THÂN. Tiêu đề chỉ nói về con số mà không nói nó giúp gì cho việc học và chọn ngành là tiêu đề hỏng.
 
 Danh sách bài trong ngày ${ngay}:
 ${mota}

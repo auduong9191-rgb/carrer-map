@@ -196,6 +196,14 @@ export const TSH_CHUONG_DUNG_DUOC = [
 // Trần ký tự nhét vào cột "Chất liệu nguồn" (Notion chặn 2.000 ký tự/ô).
 export const TRAN_CHAT_LIEU = { chinh: 1100, phu: 500 };
 
+// Góc nhìn nào KHÔNG được ghép với chất liệu thần số học.
+//
+// "Số liệu" + thần số học = cỗ máy bịa thống kê. Kế hoạch tuần 23/8 đẻ ra
+// "Thống kê mức độ khao khát trải nghiệm của học sinh mang chỉ số linh hồn 5" —
+// không có thống kê nào như vậy tồn tại. Tiara Edu là công ty giáo dục, một con số
+// bịa là mất uy tín thật. Chặn ở tầng phân bổ, đừng trông chờ prompt tự kiềm.
+export const GOC_NHIN_CAM_VOI_TSH = ["Số liệu"];
+
 export const TAM_GOC_NHIN = [
   "Số liệu", "Cơ chế", "Hậu quả", "Phản biện",
   "Câu chuyện", "Hành động", "So sánh thế hệ", "Từ phía con",
