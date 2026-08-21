@@ -8,7 +8,7 @@
 // Được gọi bằng repository_dispatch từ webhook Vercel, nên toàn bộ quy tắc văn
 // phong vẫn nằm đúng một chỗ là repo này, không nhân đôi sang Vercel.
 // ============================================================================
-import { DS, C, TT, MUC_TIEU, NGAN_SACH_TOKEN, SO_VONG_VIET_LAI_TOI_DA } from "./lib/cau-hinh.mjs";
+import { DS, C, TT, TUYEN, NGAN_SACH_TOKEN, SO_VONG_VIET_LAI_TOI_DA } from "./lib/cau-hinh.mjs";
 import {
   docTatCa, capNhatTrang, propText, propSelect, propNumber,
   layTitle, layText, laySelect, layDate, layNumber,
@@ -42,7 +42,7 @@ async function main() {
 
     console.log(`Viết lại vòng ${vong}: ${b.tieuDe}`);
     try {
-      const soMucTieu = MUC_TIEU.find((m) => m.ten === b.mucTieu)?.id;
+      const soMucTieu = TUYEN.find((t) => t.ten === b.tuyen)?.id;
       const vanPhong = await vanPhongChoBai({ mucTieu: soMucTieu, gocNhin: b.gocNhin });
 
       const kq = await hoiGemini(
@@ -110,7 +110,7 @@ function docDong(r) {
     ngayDang: layDate(p[C.ngayDang]),
     gioDang: laySelect(p[C.gioDang]),
     dinhDang: laySelect(p[C.dinhDang]),
-    mucTieu: laySelect(p[C.mucTieu]),
+    tuyen: laySelect(p[C.tuyen]),
     gocNhin: laySelect(p[C.gocNhin]),
     caption: layText(p[C.caption]),
     theChu: layText(p[C.theChu]),

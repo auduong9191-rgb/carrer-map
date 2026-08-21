@@ -11,7 +11,7 @@
 // nhẹ thứ tự xoay vòng chất liệu — nên Âu Dương không bao giờ thấy nó ở đâu.
 // ============================================================================
 import {
-  DS, C, CL, KHUNG_GIO, MUC_TIEU, TAM_GOC_NHIN,
+  DS, C, CL, KHUNG_GIO, TUYEN, TAM_GOC_NHIN,
   NGUONG_MAU_TOI_THIEU, KHUNG_DO_NGAY, nowVietnam, isoDateVietnam, congNgay, NOTION_PARENT_PAGE_ID,
 } from "./lib/cau-hinh.mjs";
 import {
@@ -55,7 +55,7 @@ async function main() {
 
   console.log("3. Gộp theo bốn chiều...");
   const chieu = {
-    "Mục tiêu": gopTheo(bai, (b) => b.mucTieu),
+    "Tuyến nội dung": gopTheo(bai, (b) => b.tuyen),
     "Góc nhìn": gopTheo(bai, (b) => b.gocNhin),
     "Khung giờ": gopTheo(bai, (b) => b.gioDang),
     "Định dạng": gopTheo(bai, (b) => b.dinhDang),
@@ -162,7 +162,7 @@ function sinhChiThi(chieu, bai) {
 
 function dungHanhDong(chieu, giaTri, heSo) {
   const manh = heSo >= 1.25;
-  if (chieu === "Mục tiêu") return manh ? `Tăng tỷ trọng (tối đa +30%)` : `Giảm tỷ trọng (tối đa -30%), không đưa về 0`;
+  if (chieu === "Tuyến nội dung") return manh ? `Tăng tỷ trọng (tối đa +30%)` : `Giảm tỷ trọng (tối đa -30%), không đưa về 0`;
   if (chieu === "Góc nhìn") return manh ? `Ưu tiên chọn góc này` : `Hạn chế chọn góc này`;
   if (chieu === "Khung giờ") return manh ? `Giữ nguyên loại bài ở khung này` : `Đổi sang ${giaTri === "07:00" ? "Clip" : "Clip"} thử một tuần`;
   if (chieu === "Định dạng") return manh ? `Tăng tỷ lệ ${giaTri}` : `Giảm tỷ lệ ${giaTri}`;
@@ -202,7 +202,7 @@ function dungBaoCao({ bai, trongTuan, chieu, chiThi }) {
   b.push({ type: "divider" });
   b.push({ type: "heading_2", text: "Top 5 bài tuần này" });
   [...trongTuan].sort((x, y) => y.sl.reach - x.sl.reach).slice(0, 5).forEach((r) =>
-    b.push({ type: "bulleted_list_item", text: `${r.tieuDe} (${r.dinhDang}, ${r.mucTieu}) — reach ${r.sl.reach.toLocaleString("vi-VN")}, tương tác ${r.sl.tuongTac}` })
+    b.push({ type: "bulleted_list_item", text: `${r.tieuDe} (${r.dinhDang}, ${r.tuyen}) — reach ${r.sl.reach.toLocaleString("vi-VN")}, tương tác ${r.sl.tuongTac}` })
   );
   return b;
 }
@@ -219,7 +219,7 @@ function dungTinTelegram({ bai, trongTuan, chieu, chiThi, homNay }) {
   if (tot.length) d.push(`✅ Chạy tốt: ${tot.map((c) => `${c.giaTri} ${c.heSo.toFixed(1)}×`).join(" · ")}`);
   if (yeu.length) d.push(`⚠️ Chạy yếu: ${yeu.map((c) => `${c.giaTri} ${c.heSo.toFixed(1)}×`).join(" · ")}`);
   if (!tot.length && !yeu.length) d.push(`<i>Chưa đủ dữ liệu để kết luận (cần tối thiểu ${NGUONG_MAU_TOI_THIEU} bài mỗi chiều). Tuần tới chạy theo tỷ trọng mặc định.</i>`);
-  d.push("", `🎯 <b>Mục tiêu tuần tới của chị là gì?</b>`, `Nhắn trả lời tin này. Không trả lời thì 08:00 sáng mai Kế hoạch tự chạy theo đề xuất từ số liệu.`);
+  d.push("", `🎯 <b>Mục tiêu tuần tới của chị là gì?</b>`, `Vào bảng "Cấu hình nội dung tuần" chọn 1 giá trị ở cột <b>Mục tiêu tuần</b> (Tăng tiếp cận / Tăng tương tác / Tăng click vào link / Tăng tin nhắn / Bán hàng). Không chọn thì 08:00 sáng mai Kế hoạch chạy tỷ trọng mặc định.`);
   return d.join("\n");
 }
 
@@ -231,7 +231,7 @@ function docDong(r) {
     ngayDang: layDate(p[C.ngayDang]),
     gioDang: laySelect(p[C.gioDang]),
     dinhDang: laySelect(p[C.dinhDang]) || laySelect(p["Loại"]),
-    mucTieu: laySelect(p[C.mucTieu]) || laySelect(p["Loại chất liệu chính"]),
+    tuyen: laySelect(p[C.tuyen]) || laySelect(p["Loại chất liệu chính"]),
     gocNhin: laySelect(p[C.gocNhin]),
     chatLieuNguon: layText(p[C.chatLieuNguon]),
     fbPostId: layText(p[C.fbPostId]),

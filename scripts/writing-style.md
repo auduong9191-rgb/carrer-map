@@ -144,7 +144,9 @@ Hook (dòng đầu, Facebook chỉ hiện ~10–12 từ): gọi tên nhóm ngay 
 
 ## CTA
 
-Mời để lại con số của mình. Ví dụ: *"Con thuộc nhóm nào? Comment số của con, cô đọc hết."*
+Mời làm bài test định hướng, link ở bình luận đầu tiên. Ví dụ: *"Thấy đúng mình bao nhiêu phần? Bài test ở bình luận đầu cho con cả 4 chỉ số, không mất phí."*
+
+**KHÔNG mời comment ngày sinh hay con số của mình.** Đây là quyết định đã chốt ngày 18/8, sửa vào file ngày 21/8: người đọc tuyến này là học sinh 15–18 tuổi, không mời trẻ vị thành niên công khai thông tin nhận dạng dưới bài. Bài test đã cho đủ 4 chỉ số nên cũng không cần.
 
 ## Không áp dụng cho mục tiêu này
 
@@ -216,7 +218,9 @@ Nêu đúng thứ test đo: **cách con tiếp nhận thông tin** — nhìn, ng
 
 ## CTA
 
-Một CTA duy nhất, đặt ở câu cuối. Ưu tiên **comment từ khoá** thay vì dán link trong caption (link ngoài trong caption bị giảm reach) — link đặt ở bình luận đầu tiên.
+Một CTA duy nhất, đặt ở câu cuối: **mời làm bài test, link ở bình luận đầu tiên.** Không dán link trong caption (link ngoài trong caption bị giảm reach).
+
+**Sửa 21/8:** bản cũ ghi *"ưu tiên comment từ khoá thay vì dán link"*. Bỏ. "Comment từ khoá" là một luồng chuyển đổi riêng qua tin nhắn, phải vận hành bằng tay — trong khi toàn bộ tự động hoá đã dựng sẵn ở landing page. Chỉ có hai đích chuyển đổi: làm test, hoặc mua hàng, cả hai đều ở landing.
 
 <!-- HẾT KHỐI MỤC TIÊU 3 -->
 

@@ -12,7 +12,7 @@
 // cùng toàn bộ tiền API.
 // ============================================================================
 import {
-  DS, C, TT, MUC_TIEU, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN, DRY_RUN,
+  DS, C, TT, TUYEN, MUC_TIEU_TUAN, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN, DRY_RUN,
   nowVietnam, isoDateVietnam, congNgay, optionalEnv,
 } from "./lib/cau-hinh.mjs";
 import {
@@ -29,6 +29,9 @@ async function main() {
   const homNay = nowVietnam();
   const ngayCanViet = xacDinhNgay(homNay);
   console.log(`Viết nội dung cho: ${ngayCanViet.join(", ")}`);
+
+  const mucTieuTuan = await docMucTieuTuan();
+  console.log(`Mục tiêu tuần: ${mucTieuTuan || "(chưa đặt)"}`);
 
   const daGom = await donChuDeDaDuyet();
 
@@ -90,7 +93,7 @@ async function main() {
     bai.coGiongDoc = coGiong.has(i);
     console.log(`   [${i + 1}/${baiCanViet.length}] ${bai.dinhDang} · ${bai.ngayDang} ${bai.gioDang} · ${bai.tieuDe.slice(0, 40)}`);
     try {
-      const ok = await vietMotBai(bai);
+      const ok = await vietMotBai(bai, mucTieuTuan);
       if (ok) daXong.push(bai);
     } catch (err) {
       ghiCanhBao({ muc: "vua", nguon: "Nội dung", viec: "Bài viết hỏng", chiTiet: `${bai.ngayDang} ${bai.gioDang}: ${err.message}` });
@@ -174,6 +177,42 @@ function xacDinhNgay(homNay) {
   return [isoDateVietnam(congNgay(homNay, 1))];
 }
 
+// Mục tiêu tuần phải tới được cả khâu VIẾT, không chỉ khâu lên kế hoạch. Nó quyết
+// CTA cuối bài: tuần "Tăng click vào link" thì mọi bài phải đẩy về link test, tuần
+// "Tăng tương tác" thì kết bằng câu hỏi mở.
+async function docMucTieuTuan() {
+  try {
+    const rows = await docTatCa(DS.cauHinhTuan, { page_size: 1 });
+    const mt = laySelect(rows[0]?.properties?.["Mục tiêu tuần"]) || "";
+    return mt in MUC_TIEU_TUAN ? mt : "";
+  } catch { return ""; }
+}
+
+// KHÔNG viết lại CTA ở đây. Hook và CTA đã có sẵn trong writing-style.md, chia
+// riêng cho từng tuyến, và van-phong.mjs nạp đúng khối của bài vào prompt rồi.
+// Thêm một bảng CTA ở file này là tạo hai nguồn sự thật đá nhau — đúng bệnh mà
+// bản 18/8 đã chữa khi cắt file văn phong thành khối.
+//
+// Bảng dưới đây CHỈ là CTA TƯƠNG TÁC (tag, chia sẻ, bình luận) — thứ duy nhất
+// mục tiêu tuần được phép đổi. CTA chuyển đổi thì cố định, xem CHUYEN_DOI bên dưới.
+const TUONG_TAC_THEO_MUC_TIEU = {
+  "Tăng tiếp cận":
+    "mời tag hoặc gửi bài cho một người cụ thể mà người đọc thấy giống — nói rõ giống ở điểm nào, đừng nói chung chung kiểu \"tag bạn bè vào đây\".",
+  "Tăng tương tác":
+    "kết bằng MỘT câu hỏi mở cụ thể, dễ trả lời bằng một dòng bình luận. Không hỏi kiểu \"bạn nghĩ sao\".",
+  "Tăng làm test":
+    "bỏ phần mời tương tác, dồn sức vào lời mời làm bài test cho gọn và rõ.",
+  "Bán hàng":
+    "bỏ phần mời tương tác, dồn sức vào lời mời tìm hiểu chương trình.",
+};
+
+// HAI ĐÍCH CHUYỂN ĐỔI, KHÔNG CÓ CÁI THỨ BA. Cả hai đều nằm trên landing page,
+// nơi đã dựng sẵn tự động hoá. Mỗi hành động chuyển đổi mới đẻ ra là một nhánh
+// phải vận hành bằng tay.
+const CHUYEN_DOI = `CHỈ CÓ HAI HÀNH ĐỘNG CHUYỂN ĐỔI ĐƯỢC PHÉP MỜI, cả hai đều ở landing page qua link bình luận đầu tiên:
+  (1) làm bài test định hướng, hoặc (2) mua bộ báo cáo.
+Bài này mời cái nào là do phần văn phong của tuyến quy định — theo đúng đó, không tự đổi.
+TUYỆT ĐỐI KHÔNG mời hành động chuyển đổi nào khác: không mời nhắn tin cho Page, không mời inbox, không mời comment ngày sinh hay con số của mình, không mời điền form nào khác, không mời để lại số điện thoại/email. Toàn bộ tự động hoá nằm ở landing page.`;
 function docDong(r) {
   const p = r.properties;
   return {
@@ -182,7 +221,7 @@ function docDong(r) {
     ngayDang: layDate(p[C.ngayDang]),
     gioDang: laySelect(p[C.gioDang]),
     dinhDang: laySelect(p[C.dinhDang]),
-    mucTieu: laySelect(p[C.mucTieu]),
+    tuyen: laySelect(p[C.tuyen]),
     gocNhin: laySelect(p[C.gocNhin]),
     chatLieuNguon: layText(p[C.chatLieuNguon]),
     canCu: layText(p[C.canCu]),
@@ -197,14 +236,14 @@ async function danhDauLoi(bai, lyDo) {
 }
 
 // ==================== VIẾT MỘT BÀI ====================
-async function vietMotBai(bai) {
-  const soMucTieu = MUC_TIEU.find((m) => m.ten === bai.mucTieu)?.id;
-  if (!soMucTieu) throw new Error(`Không nhận ra mục tiêu "${bai.mucTieu}"`);
+async function vietMotBai(bai, mucTieuTuan = "") {
+  const soMucTieu = TUYEN.find((t) => t.ten === bai.tuyen)?.id;
+  if (!soMucTieu) throw new Error(`Không nhận ra tuyến nội dung "${bai.tuyen}"`);
   const vanPhong = await vanPhongChoBai({ mucTieu: soMucTieu, gocNhin: bai.gocNhin });
   const laClip = bai.dinhDang === "Clip";
 
   // --- Bước A: caption ---
-  const capt = await hoiGemini(promptCaption(bai, vanPhong, laClip), {
+  const capt = await hoiGemini(promptCaption(bai, vanPhong, laClip, mucTieuTuan), {
     nhan: `Caption ${bai.gioDang}`,
     maxOutputTokens: laClip ? NGAN_SACH_TOKEN.captionClip : NGAN_SACH_TOKEN.captionBaiViet,
     json: true,
@@ -250,7 +289,7 @@ async function vietMotBai(bai) {
   return true;
 }
 
-function promptCaption(bai, vanPhong, laClip) {
+function promptCaption(bai, vanPhong, laClip, mucTieuTuan) {
   return `Bạn viết caption cho một bài đăng Facebook của Tiara Edu. Viết ĐÚNG văn phong dưới đây, không viết theo giọng AI/copywriter thông thường.
 
 === VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
@@ -259,12 +298,23 @@ ${vanPhong}
 === BÀI NÀY ===
 Tiêu đề đã duyệt: ${bai.tieuDe}
 Định dạng: ${laClip ? "Clip ngắn dạng thẻ chữ" : "Bài viết kèm ảnh"}
-Chất liệu được dùng:
-${bai.chatLieuNguon.split("\n")[0]}
+Chất liệu được dùng — VIẾT LẠI hoàn toàn theo văn phong trên. Đây là tư liệu để hiểu, không phải bản nháp để sửa:
+- TUYỆT ĐỐI không chép lại câu chữ gốc, không giữ giọng sách vở/tử vi, không liệt kê khô khan.
+- Phần thần số học trong chất liệu là DỮ LIỆU CHUẨN của Tiara Edu, thuộc sản phẩm riêng của công ty. Chỉ được dùng đúng những gì có trong chất liệu dưới đây. KHÔNG tự suy ra ý nghĩa con số/chỉ số nào khác, KHÔNG lấy kiến thức thần số học ngoài, KHÔNG đổi hay làm mềm nội dung cho dễ nghe.
+- Không trích dài nguyên khối làm lộ giáo trình. Lấy MỘT ý, viết thành bài của Tiara.
+"""
+${bai.chatLieuNguon}
+"""
 
+=== CTA ===
+${CHUYEN_DOI}
+${mucTieuTuan ? `Mục tiêu tuần này: ${mucTieuTuan} — ${TUONG_TAC_THEO_MUC_TIEU[mucTieuTuan] || ""}` : ""}
 ${laClip
   ? `Đây là bài kèm CLIP. Caption phải viết ĐẦY ĐỦ 300-500 chữ, chứa TRỌN VẸN nội dung mà thẻ chữ định truyền tải — vì thẻ chữ trên clip chỉ hiện được tối đa 3 ý, phần còn lại người xem chỉ đọc được ở caption.`
   : `Đây là Bài viết. Caption đầy đủ 300-500 chữ.`}
+
+=== CHỈ ĐƯỢC DÙNG TƯ LIỆU ĐƯỢC CẤP ===
+Mọi số liệu, thực trạng, nghiên cứu, tên tổ chức, trích dẫn xuất hiện trong bài PHẢI có sẵn trong phần chất liệu ở trên hoặc trong phần văn phong. TUYỆT ĐỐI không lấy thêm thông tin từ kiến thức nền của bạn, không viện dẫn "theo một nghiên cứu", "thống kê cho thấy", "các chuyên gia nói" khi chất liệu không có. Thiếu số liệu thì viết bài không có số liệu — thà nhạt còn hơn sai nguồn. Tiara Edu là công ty giáo dục, một con số bịa là mất uy tín thật.
 
 QUAN TRỌNG: KHÔNG đặt link vào caption. Link sẽ được đăng ở bình luận đầu tiên (Facebook giảm reach bài có link ngoài trong caption). CTA trong caption chỉ mời hành động bằng lời, không kèm URL.
 
@@ -315,7 +365,7 @@ Trả về ĐÚNG một object JSON:
 // mà không ai đọc. Vì vậy chặn phải chặt.
 async function kiemRanhGioi(lo) {
   if (lo.length === 0) return;
-  const ds = lo.map((b, i) => `--- BÀI ${i + 1} (mục tiêu: ${b.mucTieu}) ---\n${b.caption}`).join("\n\n");
+  const ds = lo.map((b, i) => `--- BÀI ${i + 1} (tuyến: ${b.tuyen}) ---\n${b.caption}`).join("\n\n");
   const prompt = `Bạn là người soát nội dung cuối cùng cho Tiara Edu — công ty định hướng nghề nghiệp cho học sinh 15-18 tuổi. Soát ${lo.length} bài dưới đây theo ĐÚNG các tiêu chí chặn, không thêm tiêu chí nào khác.
 
 CHẶN nếu bài vi phạm bất kỳ điều nào:

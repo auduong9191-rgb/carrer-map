@@ -11,7 +11,8 @@
 // chạy lại đúng ngày đó là xong.
 // ============================================================================
 import {
-  DS, C, CL, TT, MUC_TIEU, TAM_GOC_NHIN, KHUNG_GIO, SO_BAI_MOI_NGAY,
+  DS, C, CL, TT, TUYEN, MUC_TIEU_TUAN, TUYEN_DUNG_TSH, TSH_CHUONG_DUNG_DUOC,
+  TRAN_CHAT_LIEU, TAM_GOC_NHIN, KHUNG_GIO, SO_BAI_MOI_NGAY,
   NGAN_SACH_TOKEN, NGUONG_MAU_TOI_THIEU, BIEN_DO_DIEU_CHINH, SO_LAN_BO_TOI_DA,
   HAN_DUNG_NGAY, LOAI_CO_HAN, nowVietnam, isoDateVietnam, congNgay, optionalEnv,
 } from "./lib/cau-hinh.mjs";
@@ -34,14 +35,19 @@ async function main() {
   console.log(`Lên kế hoạch ${soNgay} ngày từ ${isoDateVietnam(batDau)}`);
 
   console.log("1. Đọc mục tiêu tuần Âu Dương đặt + chỉ thị điều chỉnh từ báo cáo...");
-  const mucTieuTuan = await docMucTieuTuan();
+  const { mucTieuTuan, ghiChuTuan } = await docCauHinhTuan();
   const chiThi = await docChiThi();
-  console.log(`   -> Mục tiêu tuần: ${mucTieuTuan || "(chưa đặt — chạy theo đề xuất tự động)"}`);
+  console.log(`   -> Mục tiêu tuần: ${mucTieuTuan || "(chưa đặt — chạy tỷ trọng mặc định)"}`);
+  if (ghiChuTuan) console.log(`   -> Ghi chú định hướng: ${ghiChuTuan}`);
   console.log(`   -> ${chiThi.length} chỉ thị điều chỉnh từ báo cáo`);
 
   console.log("2. Đọc kho chủ đề (đã phân trang, đã loại chất liệu hết hạn)...");
   const kho = await docKhoChuDe(homNay);
   console.log(`   -> ${kho.dung.length} chất liệu dùng được, ${kho.hetHan.length} hết hạn`);
+
+  console.log("2b. Đọc kho thần số học GEIN (Master DB)...");
+  const khoTSH = await docKhoTSH();
+  console.log(`   -> ${khoTSH.length} mục thần số học dùng được cho tuyến ${TUYEN_DUNG_TSH.join(", ")}`);
   if (kho.dung.length < 10) {
     ghiCanhBao({ muc: "nang", nguon: "Kế hoạch", viec: "Kho chủ đề gần cạn", chiTiet: `chỉ còn ${kho.dung.length} chất liệu dùng được` });
   }
@@ -57,15 +63,16 @@ async function main() {
   console.log(`   -> ${deDanh.length} chủ đề để dành, ${daDung.size} tổ hợp (chất liệu × góc nhìn) đã dùng`);
 
   console.log("5. Phân bổ 35 slot — thuần tính toán, không gọi AI...");
-  const tyTrong = tinhTyTrong(chiThi);
-  const slots = phanBo({ batDau, soNgay, tyTrong, kho: kho.dung, deDanh, daDung, chiThi });
+  const tyTrong = tinhTyTrong(chiThi, mucTieuTuan);
+  console.log(`   -> Tỷ trọng tuần: ${Object.entries(tyTrong).map(([k, v]) => `${k} ${v}`).join(" · ")}`);
+  const slots = phanBo({ batDau, soNgay, tyTrong, kho: kho.dung, khoTSH, deDanh, daDung, chiThi });
   console.log(`   -> ${slots.length} slot: ${slots.filter((s) => s.dinhDang === "Clip").length} Clip, ${slots.filter((s) => s.dinhDang === "Bài viết").length} Bài viết`);
 
   console.log("6. Viết tiêu đề — 1 lệnh Gemini cho mỗi ngày...");
   const theoNgay = {};
   for (const s of slots) (theoNgay[s.ngayDang] ||= []).push(s);
   for (const [ngay, ds] of Object.entries(theoNgay)) {
-    await vietTieuDe(ngay, ds, mucTieuTuan);
+    await vietTieuDe(ngay, ds, mucTieuTuan, ghiChuTuan);
   }
 
   console.log("7. Ghi vào bảng Kế hoạch tuần...");
@@ -82,9 +89,9 @@ async function main() {
         [C.ngayDang]: propDate(s.ngayDang),
         [C.gioDang]: propSelect(s.gioDang),
         [C.dinhDang]: propSelect(s.dinhDang),
-        [C.mucTieu]: propSelect(s.mucTieuTen),
+        [C.tuyen]: propSelect(s.tuyenTen),
         [C.gocNhin]: propSelect(s.gocNhin),
-        [C.chatLieuNguon]: propText(gomIds(s.chatLieu.map((f) => f.tieuDe), s.chatLieu.map((f) => f.pageId))),
+        [C.chatLieuNguon]: propText(dungChatLieuNguon(s.chatLieu)),
         [C.canCu]: propText(s.canCu),
         [C.trangThai]: propSelect(TT.choDuyetChuDe),
         [C.soVongVietLai]: propNumber(0),
@@ -113,7 +120,8 @@ async function main() {
   await guiTin(
     `🗂 <b>KẾ HOẠCH TUẦN ${isoDateVietnam(batDau)}</b>\n` +
     `${soGhi} chủ đề đã sẵn sàng · ${slots.filter((s) => s.dinhDang === "Clip").length} Clip · ${slots.filter((s) => s.dinhDang === "Bài viết").length} Bài viết\n\n` +
-    `🎯 Mục tiêu tuần: ${mucTieuTuan || "<i>chưa đặt — chạy theo đề xuất từ số liệu</i>"}\n` +
+    `🎯 Mục tiêu tuần: ${mucTieuTuan || "<i>chưa đặt — chạy tỷ trọng mặc định</i>"}\n` +
+    (ghiChuTuan ? `📝 ${ghiChuTuan}\n` : "") +
     (chiThi.length ? `📈 Đã áp dụng ${chiThi.length} điều chỉnh từ báo cáo\n` : "") +
     `\nVào Notion duyệt chủ đề. Bài của Chủ nhật và thứ 2 sẽ được viết chi tiết chiều nay lúc 15:00.`
   );
@@ -128,15 +136,30 @@ function chuNhatKeTiep(d) {
   return new Date(`${isoDateVietnam(r)}T00:00:00.000Z`);
 }
 
-async function docMucTieuTuan() {
+// Hai thứ khác nhau, đừng gộp:
+//   "Mục tiêu tuần"          = select, MÁY ĐỌC ĐƯỢC, xô lệch tỷ trọng 7 tuyến.
+//   "Ghi chú định hướng tuần" = text tự do, chỉ nhét vào prompt viết tiêu đề.
+// Trước 21/8 chỉ có ô text, nên "mục tiêu tuần" thực chất KHÔNG đổi tỷ trọng gì cả —
+// nó chỉ là một câu gợi ý cho Gemini. Giờ mới có hiệu lực thật.
+async function docCauHinhTuan() {
   try {
     const rows = await docTatCa(DS.cauHinhTuan, { page_size: 1 });
     const p = rows[0]?.properties;
-    if (!p) return "";
-    return layText(p["Mục tiêu / chủ đề trọng tâm tuần này"]) || "";
+    if (!p) return { mucTieuTuan: "", ghiChuTuan: "" };
+    const mt = laySelect(p["Mục tiêu tuần"]) || "";
+    if (mt && !(mt in MUC_TIEU_TUAN)) {
+      ghiCanhBao({
+        muc: "vua", nguon: "Kế hoạch", viec: "Mục tiêu tuần không nhận ra",
+        chiTiet: `"${mt}" không có trong MUC_TIEU_TUAN — chạy tỷ trọng mặc định`,
+      });
+    }
+    return {
+      mucTieuTuan: mt in MUC_TIEU_TUAN ? mt : "",
+      ghiChuTuan: layText(p["Ghi chú định hướng tuần"]) || "",
+    };
   } catch (err) {
     ghiCanhBao({ muc: "nhe", nguon: "Kế hoạch", viec: "Không đọc được cấu hình tuần", chiTiet: err.message });
-    return "";
+    return { mucTieuTuan: "", ghiChuTuan: "" };
   }
 }
 
@@ -182,7 +205,6 @@ async function docKhoChuDe(homNay) {
       // 58 chất liệu nhập từ CSV đều có created_time là hôm nhập, nên nếu tính theo
       // created_time thì tin thời sự từ năm ngoái cũng được coi là mới tinh.
       taoLuc: layDate(p[CL.ngay]) || r.created_time?.slice(0, 10) || "",
-      mucTieuPhuHop: laySelect(p[CL.mucTieuPhuHop]),
     };
     if (!f.tieuDe) continue;
     if (f.trangThai === "Hết hạn") continue;
@@ -202,6 +224,54 @@ async function docKhoChuDe(homNay) {
   return { dung, hetHan };
 }
 
+// Master DB thần số học. Mỗi mục 400-1.900 ký tự — vừa cỡ một bài, agent viết lại
+// theo văn phong Tiara chứ không chép.
+async function docKhoTSH() {
+  if (!DS.tshMaster) return [];
+  try {
+    const rows = await docTatCa(DS.tshMaster);
+    const ds = rows
+      .map((r) => {
+        const p = r.properties;
+        return {
+          pageId: r.id,
+          nguon: "TSH",
+          tieuDe: layText(p["Tiêu đề mục (Name/Title)"]) || layTitle(p["ID"]),
+          suThat: layText(p["Nội dung chi tiết (Content)"]),
+          chiSo: layText(p["Chỉ số / Vị trí"]),
+          conSo: laySelect(p["Con số / Đối tượng"]),
+          chuong: laySelect(p["Chương / Module"]),
+          soLanDaDung: 0,
+          diem: 0,
+        };
+      })
+      .filter((x) => x.tieuDe && x.suThat.length >= 150 && TSH_CHUONG_DUNG_DUOC.includes(x.chuong));
+    // Xáo theo pageId để không phải tuần nào cũng ra đúng thứ tự Notion trả về.
+    ds.sort((a, b) => (a.pageId < b.pageId ? -1 : 1));
+    return ds;
+  } catch (err) {
+    ghiCanhBao({ muc: "nhe", nguon: "Kế hoạch", viec: "Không đọc được kho thần số học", chiTiet: err.message });
+    return [];
+  }
+}
+
+// LỖ HỔNG 21/8: cột "Chất liệu nguồn" trước nay CHỈ chứa tiêu đề chất liệu + [ids:].
+// Agent viết bài đọc đúng dòng đầu của cột này, nghĩa là nó viết 300-500 chữ chỉ từ
+// một cái tiêu đề — toàn bộ "Sự thật / Cơ chế thật" và nội dung thần số học không hề
+// tới tay nó. Nay nhét luôn phần nội dung vào sau dòng [ids:], trong trần 2.000 ký tự
+// của một ô rich_text Notion.
+function dungChatLieuNguon(chatLieu) {
+  const dau = gomIds(chatLieu.map((f) => f.tieuDe), chatLieu.map((f) => f.pageId));
+  const than = chatLieu.map((f, i) => {
+    const tran = i === 0 ? TRAN_CHAT_LIEU.chinh : TRAN_CHAT_LIEU.phu;
+    const noi = [f.ngoNhan, f.suThat, f.gocNhinMoi, f.chatLieuThat]
+      .filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    if (!noi) return "";
+    return `--- ${f.tieuDe}${f.nguon === "TSH" ? ` (thần số học · ${f.chiSo || f.conSo || ""})` : ""} ---\n${noi.slice(0, tran)}`;
+  }).filter(Boolean).join("\n");
+  return `${dau}\n${than}`.slice(0, 1950);
+}
+
 function layUrlAnToan(p) {
   return p?.url || "";
 }
@@ -214,7 +284,7 @@ async function docKhoTieuDe() {
       .map((r) => ({
         pageId: r.id,
         tieuDe: layTitle(r.properties[C.tieuDe]),
-        mucTieu: laySelect(r.properties[C.mucTieu]),
+        tuyen: laySelect(r.properties[C.tuyen]),
         gocNhinDaDung: laySelect(r.properties[C.gocNhin]),
         chatLieuNguon: layText(r.properties[C.chatLieuNguon]),
         soLanBo: layNumber(r.properties["Số lần bị bỏ"]),
@@ -244,12 +314,24 @@ async function docToHopDaDung(homNay) {
 }
 
 // ==================== PHÂN BỔ ====================
-function tinhTyTrong(chiThi) {
+function tinhTyTrong(chiThi, mucTieuTuan) {
   const goc = {};
-  for (const mt of MUC_TIEU) goc[mt.ten] = mt.clip + mt.baiViet;
+  for (const t of TUYEN) goc[t.ten] = t.clip + t.baiViet;
 
-  // Áp chỉ thị, nhưng chặn hai đầu: không đổi quá ±30%, không bao giờ về 0.
-  for (const c of chiThi.filter((x) => x.chieu === "Mục tiêu")) {
+  // Bước 1 — MỤC TIÊU TUẦN Âu Dương đặt. Đây là tiếng nói MẠNH NHẤT: nó đi trước
+  // và không bị chặn biên độ ±30%, vì đó là chủ đích của người, không phải suy đoán
+  // từ số liệu. Sàn 1 bài để không tuyến nào biến mất hẳn khỏi tuần.
+  const dich = MUC_TIEU_TUAN[mucTieuTuan];
+  if (dich) {
+    for (const [ten, delta] of Object.entries(dich)) {
+      if (ten in goc) goc[ten] = Math.max(1, goc[ten] + delta);
+    }
+  }
+
+  // Bước 2 — chỉ thị tự động từ báo cáo tuần trước. Chặn hai đầu: không đổi quá
+  // ±30%, không bao giờ về 0. Chấp nhận cả tên cũ "Mục tiêu" của các dòng chỉ thị
+  // ghi trước 21/8.
+  for (const c of chiThi.filter((x) => x.chieu === "Tuyến nội dung" || x.chieu === "Mục tiêu")) {
     if (!(c.giaTri in goc)) continue;
     const hienTai = goc[c.giaTri];
     const mong = c.heSo >= 1 ? hienTai * (1 + BIEN_DO_DIEU_CHINH) : hienTai * (1 - BIEN_DO_DIEU_CHINH);
@@ -257,31 +339,36 @@ function tinhTyTrong(chiThi) {
   }
 
   // Chuẩn hoá về đúng 35 bài.
+  //
+  // LỖI 21/8: bản cũ dồn phần dư vào TUYẾN CUỐI DANH SÁCH. Tuyến cuối là "Mời mua"
+  // với tỷ trọng gốc 0, nên khi các tuyến trước làm tròn lên, `Math.max(0, 35 - đã chia)`
+  // trả về 0 và tổng ra 36 bài — thừa một bài mỗi tuần, âm thầm.
+  // Nay bù phần dư vào tuyến ĐANG ĐÔNG NHẤT, nơi lệch 1 bài không đổi gì.
   const tong = Object.values(goc).reduce((a, b) => a + b, 0) || 1;
-  const dich = SO_BAI_MOI_NGAY * 7;
+  const soBaiTuan = SO_BAI_MOI_NGAY * 7;
   const kq = {};
-  let daChia = 0;
-  const ten = Object.keys(goc);
-  for (let i = 0; i < ten.length; i++) {
-    if (i === ten.length - 1) kq[ten[i]] = Math.max(0, dich - daChia);
-    else { kq[ten[i]] = Math.round((goc[ten[i]] / tong) * dich); daChia += kq[ten[i]]; }
+  for (const ten of Object.keys(goc)) kq[ten] = Math.round((goc[ten] / tong) * soBaiTuan);
+  const lech = soBaiTuan - Object.values(kq).reduce((a, b) => a + b, 0);
+  if (lech !== 0) {
+    const donNhat = Object.keys(kq).sort((x, y) => kq[y] - kq[x])[0];
+    kq[donNhat] = Math.max(0, kq[donNhat] + lech);
   }
   return kq;
 }
 
-function phanBo({ batDau, soNgay, tyTrong, kho, deDanh, daDung, chiThi }) {
+function phanBo({ batDau, soNgay, tyTrong, kho, khoTSH, deDanh, daDung, chiThi }) {
   // Dựng danh sách "khe" theo tỷ trọng, mỗi khe biết mục tiêu và định dạng ưa thích.
   const khe = [];
-  for (const mt of MUC_TIEU) {
-    const soBai = tyTrong[mt.ten] || 0;
-    const tongGoc = mt.clip + mt.baiViet || 1;
-    const soClip = Math.round(soBai * (mt.clip / tongGoc));
+  for (const t of TUYEN) {
+    const soBai = tyTrong[t.ten] || 0;
+    const tongGoc = t.clip + t.baiViet || 1;
+    const soClip = Math.round(soBai * (t.clip / tongGoc));
     for (let i = 0; i < soBai; i++) {
-      khe.push({ mucTieu: mt, dinhDang: i < soClip ? "Clip" : "Bài viết" });
+      khe.push({ tuyen: t, dinhDang: i < soClip ? "Clip" : "Bài viết" });
     }
   }
   // Trộn đều để không dồn cùng một mục tiêu vào liền nhau.
-  khe.sort((a, b) => (a.mucTieu.id * 7 + khe.indexOf(a)) % 11 - (b.mucTieu.id * 7 + khe.indexOf(b)) % 11);
+  khe.sort((a, b) => (a.tuyen.id * 7 + khe.indexOf(a)) % 11 - (b.tuyen.id * 7 + khe.indexOf(b)) % 11);
 
   // Khung giờ nào ưu tiên Clip — có thể bị chỉ thị từ báo cáo đổi.
   const gioUuTienClip = new Set(["11:30", "20:00", "21:30"]);
@@ -306,22 +393,22 @@ function phanBo({ batDau, soNgay, tyTrong, kho, deDanh, daDung, chiThi }) {
       if (!k) continue;
 
       // Ưu tiên tái dùng chủ đề trong kho để dành — nhưng BẮT BUỘC đổi góc nhìn.
-      const j = conLaiDeDanh.findIndex((t) => t.mucTieu === k.mucTieu.ten);
+      const j = conLaiDeDanh.findIndex((x) => x.tuyen === k.tuyen.ten);
       const taiDung = j !== -1 ? conLaiDeDanh.splice(j, 1)[0] : null;
 
-      const chatLieu = chonChatLieu(kho, k.mucTieu, conTro);
+      const chatLieu = chonChatLieu(kho, khoTSH, k.tuyen, conTro);
       const gocNhin = chonGocNhin({ chatLieu, daDung, tranh: taiDung?.gocNhinDaDung, chiThi, dem: demGocNhin });
 
       slots.push({
         ngayDang: ngay,
         gioDang: gio,
         dinhDang: k.dinhDang,
-        mucTieuSo: k.mucTieu.id,
-        mucTieuTen: k.mucTieu.ten,
+        tuyenSo: k.tuyen.id,
+        tuyenTen: k.tuyen.ten,
         gocNhin,
         chatLieu,
         taiDung,
-        canCu: dungCanCu(k.mucTieu, gocNhin, chiThi, taiDung),
+        canCu: dungCanCu(k.tuyen, gocNhin, chiThi, taiDung),
       });
       for (const f of chatLieu) daDung.add(`${f.pageId}|${gocNhin}`);
     }
@@ -329,13 +416,20 @@ function phanBo({ batDau, soNgay, tyTrong, kho, deDanh, daDung, chiThi }) {
   return slots;
 }
 
-function chonChatLieu(kho, mucTieu, conTro) {
-  // Mỗi mục tiêu có một con trỏ riêng, xoay vòng trong danh sách đã sắp theo
+function chonChatLieu(kho, khoTSH, tuyen, conTro) {
+  // Mỗi tuyến có một con trỏ riêng, xoay vòng trong danh sách đã sắp theo
   // "ít dùng nhất trước".
-  const uuTien = kho.filter((f) => !f.mucTieuPhuHop || f.mucTieuPhuHop === mucTieu.ten);
-  const nguon = uuTien.length >= 3 ? uuTien : kho;
+  //
+  // 21/8: bỏ bộ lọc theo cột "Mục tiêu phù hợp" của Kho chủ đề. Cột đó đã bị xoá —
+  // 58/62 dòng để trống nên bộ lọc gần như không lọc gì, mà lại bắt Âu Dương phân
+  // loại tay từng chất liệu. Nay mọi chất liệu dùng được cho mọi tuyến; việc tuyến
+  // nào nặng nhẹ do "Mục tiêu tuần" quyết.
+  // Tuyến nói về con người thì rút từ kho thần số học (398 mục) — nếu kho đó rỗng
+  // thì rơi về Kho chủ đề, không để tuyến nào chạy không.
+  const dungTSH = TUYEN_DUNG_TSH.includes(tuyen.ten) && khoTSH.length > 0;
+  const nguon = dungTSH ? khoTSH : kho;
   if (nguon.length === 0) return [];
-  const key = mucTieu.ten;
+  const key = tuyen.ten;
   conTro[key] = (conTro[key] || 0) % nguon.length;
   const chinh = nguon[conTro[key]];
   conTro[key]++;
@@ -369,10 +463,10 @@ function chonGocNhin({ chatLieu, daDung, tranh, chiThi, dem }) {
   return chon;
 }
 
-function dungCanCu(mucTieu, gocNhin, chiThi, taiDung) {
+function dungCanCu(tuyen, gocNhin, chiThi, taiDung) {
   const phan = [];
-  const cMT = chiThi.find((c) => c.chieu === "Mục tiêu" && c.giaTri === mucTieu.ten);
-  if (cMT) phan.push(`Mục tiêu "${mucTieu.ten}" ${cMT.heSo >= 1 ? "tăng" : "giảm"} tỷ trọng — tuần qua đạt ${cMT.heSo.toFixed(1)}× reach trung bình trên mẫu ${cMT.mau} bài.`);
+  const cMT = chiThi.find((c) => (c.chieu === "Tuyến nội dung" || c.chieu === "Mục tiêu") && c.giaTri === tuyen.ten);
+  if (cMT) phan.push(`Tuyến "${tuyen.ten}" ${cMT.heSo >= 1 ? "tăng" : "giảm"} tỷ trọng — tuần qua đạt ${cMT.heSo.toFixed(1)}× reach trung bình trên mẫu ${cMT.mau} bài.`);
   const cGN = chiThi.find((c) => c.chieu === "Góc nhìn" && c.giaTri === gocNhin);
   if (cGN) phan.push(`Góc nhìn "${gocNhin}" đạt ${cGN.heSo.toFixed(1)}× (mẫu ${cGN.mau} bài).`);
   if (taiDung) phan.push(`Tái dùng chủ đề "${taiDung.tieuDe}" từ kho để dành, đổi từ góc "${taiDung.gocNhinDaDung}" sang "${gocNhin}".${taiDung.lyDo ? ` Lần trước bỏ vì: ${taiDung.lyDo}` : ""}`);
@@ -381,15 +475,15 @@ function dungCanCu(mucTieu, gocNhin, chiThi, taiDung) {
 }
 
 // ==================== VIẾT TIÊU ĐỀ ====================
-async function vietTieuDe(ngay, ds, mucTieuTuan) {
+async function vietTieuDe(ngay, ds, mucTieuTuan, ghiChuTuan) {
   const mota = ds.map((s, i) => {
     const cl = s.chatLieu.map((f) => `${f.tieuDe} — ${f.suThat.slice(0, 180)}`).join(" / ");
-    return `${i + 1}. [${s.dinhDang}] Mục tiêu: ${s.mucTieuTen} · Góc nhìn: ${s.gocNhin}\n   Chất liệu: ${cl || "(chưa có)"}`;
+    return `${i + 1}. [${s.dinhDang}] Tuyến: ${s.tuyenTen} · Góc nhìn: ${s.gocNhin}\n   Chất liệu: ${cl || "(chưa có)"}`;
   }).join("\n");
 
   const prompt = `Bạn đặt tiêu đề cho ${ds.length} bài đăng Facebook của Tiara Edu — công ty định hướng nghề nghiệp cho học sinh 15-18 tuổi tại Việt Nam.
 
-${mucTieuTuan ? `ĐỊNH HƯỚNG TUẦN NÀY (Âu Dương đặt ra, ưu tiên bám sát): ${mucTieuTuan}\n` : ""}
+${mucTieuTuan ? `MỤC TIÊU TUẦN NÀY (Âu Dương đặt ra): ${mucTieuTuan}. Tiêu đề phải phục vụ mục tiêu đó.\n` : ""}${ghiChuTuan ? `GHI CHÚ ĐỊNH HƯỚNG THÊM: ${ghiChuTuan}\n` : ""}
 Tiêu đề dùng để Âu Dương DUYỆT CHỦ ĐỀ, và sau đó dẫn hướng cho người viết caption. Yêu cầu:
 - Tiếng Việt có dấu, 8-16 chữ, nói rõ bài sẽ nói về cái gì.
 - KHÔNG giật gân, KHÔNG câu view, KHÔNG hứa hẹn quá.

@@ -134,7 +134,7 @@ async function main() {
 // ==================== BÀI VIẾT ====================
 async function dangBaiViet(bai) {
   // Ảnh thật từ báo CHỈ dùng cho Mục tiêu 5 (Thực trạng & phân tích).
-  if (bai.mucTieu === "Thực trạng & phân tích") {
+  if (bai.tuyen === "Thực trạng & phân tích") {
     const anhBao = await thuLayAnhBao(bai);
     if (anhBao) {
       console.log("   -> Dùng ảnh thật từ báo (không dán logo, caption đã trích nguồn)");
@@ -289,7 +289,7 @@ function docDong(r) {
     ngayDang: layDate(p[C.ngayDang]),
     gioDang: laySelect(p[C.gioDang]),
     dinhDang: laySelect(p[C.dinhDang]),
-    mucTieu: laySelect(p[C.mucTieu]),
+    tuyen: laySelect(p[C.tuyen]),
     gocNhin: laySelect(p[C.gocNhin]),
     trangThai: laySelect(p[C.trangThai]),
     caption: layText(p[C.caption]),

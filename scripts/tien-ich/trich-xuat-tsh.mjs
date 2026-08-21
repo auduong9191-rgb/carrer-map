@@ -4,11 +4,15 @@
 //
 // VÌ SAO CÓ BẢNG NÀY
 // "Thư viện Thần số học GEIN" là dữ liệu DÙNG CHUNG ở cấp workspace — 228 mục,
-// 21 chỉ số, để dành cho cả dự án sau. Nếu Kế hoạch tuần đọc thẳng từ đó thì
-// không kiểm soát được: không biết mục nào đã duyệt, mục nào hợp mục tiêu nào.
-// Bảng 0b là bản trích RIÊNG cho Tiara Edu — chỉ 115 mục thuộc đúng 10 chỉ số
-// báo cáo, kèm cột "Mục tiêu phù hợp" để Âu Dương duyệt tay trước khi đưa sang
-// bảng 0 · Kho chủ đề.
+// 21 chỉ số, để dành cho cả dự án sau. Cho Kế hoạch tuần đọc thẳng từ đó thì
+// không kiểm soát được dùng cái gì. Bảng 0b là bản trích RIÊNG cho Tiara Edu —
+// chỉ 115 mục thuộc đúng 10 chỉ số báo cáo chính thức.
+//
+// KHÔNG GÁN TUYẾN NỘI DUNG TỪNG DÒNG.
+// Theo quyết định 18/8 "Clip = thần số học", toàn bộ chất liệu ở bảng này mặc
+// định phục vụ tuyến "Nhận diện bản thân". Không có cột nào bắt người ngồi phân
+// loại 115 dòng. Định hướng từng tuần đặt ở bảng "Cấu hình nội dung tuần",
+// một dòng cho cả tuần — đó mới là chỗ Âu Dương điều khiển.
 //
 // NGUYÊN VĂN NẰM Ở THÂN TRANG, KHÔNG PHẢI Ở CỘT.
 // Đã đo dữ liệu thật: 115/115 mục có nguyên văn (dài nhất 63.255 ký tự), còn
@@ -67,10 +71,29 @@ async function themKhoi(pageId, khoi) {
   }
 }
 
+// LỖI BÓC TÁCH ĐÃ BIẾT (phát hiện 21/8)
+// "Trưởng thành 33" là mục CUỐI CÙNG (228/228) trong bản bóc tách, nên nó hứng
+// trọn phần đuôi tài liệu: hết câu "...bảo vệ môi trường hay chính trị." là sang
+// thẳng "CHƯƠNG 5: BỘ SỐ" rồi nuốt luôn 62.500 ký tự thuộc chủ đề khác — bộ số
+// 1-4-7, kịch bản tư vấn, tới cả mục "Đánh giá và cải tiến".
+// Phần bị nuốt LÀ CHẤT LIỆU TỐT nhưng nằm sai chỗ. Cần tách thành mục riêng.
+const CAT_TAI = [{ tieuDe: "Trưởng thành 33", catTruoc: "CHƯƠNG 5" }];
+
+function catPhanNhiem(x) {
+  const luat = CAT_TAI.find((c) => c.tieuDe === x.tieuDe);
+  if (!luat) return x;
+  const i = String(x.toanVan || "").indexOf(luat.catTruoc);
+  if (i < 0) return x;
+  const cu = x.toanVan.length;
+  const moi = x.toanVan.slice(0, i).trim();
+  console.log(`   ! Cắt phần nhiễm ở "${x.tieuDe}": ${cu.toLocaleString()} -> ${moi.toLocaleString()} ký tự`);
+  return { ...x, toanVan: moi };
+}
+
 async function main() {
   const tep = path.join(process.cwd(), "chat-lieu", "than-so-hoc-gein.json");
   const duLieu = JSON.parse(await readFile(tep, "utf8"));
-  const chinhThuc = duLieu.filter((x) => x.trongBaoCao);
+  const chinhThuc = duLieu.filter((x) => x.trongBaoCao).map(catPhanNhiem);
   console.log(`Đọc ${duLieu.length} mục, lọc còn ${chinhThuc.length} mục thuộc 10 chỉ số báo cáo.`);
 
   if (chinhThuc.length === 0) {
@@ -100,7 +123,6 @@ async function main() {
           "Chỉ số": propSelect(x.chiSo),
           "Con số": propSelect(x.conSo),
           "Số ký tự": propNumber((x.toanVan || "").length),
-          // "Mục tiêu phù hợp" cố tình để trống — Âu Dương duyệt tay.
         },
       });
       const khoi = thanhKhoi(x.toanVan);

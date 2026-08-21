@@ -33,8 +33,12 @@ export const DS = {
   goiYSua:     optionalEnv("NOTION_DS_GOI_Y_SUA",     "d81cc78d-01ba-447e-9c47-fd61e9e3189d"), // 6 · Gợi ý sửa
   luuTru:      optionalEnv("NOTION_DS_LUU_TRU",       "da99a41a-e869-4bdd-b53a-d486bf70c76f"), // 7 · Lưu trữ đã đăng
   cauHinhTuan: optionalEnv("NOTION_DS_CAU_HINH_TUAN", "2d68bf09-2a11-4955-8f67-8b5b482270a4"),
-  thuVienTSH: optionalEnv("NOTION_DS_THU_VIEN_TSH", "9c3f49fb-4690-45bf-a8e6-ecb6b6389361"), // Thư viện GEIN — 228 mục, dùng chung workspace
-  trichXuatTSH: optionalEnv("NOTION_DS_TRICH_XUAT_TSH", "22a9af42-8a2d-4f4b-a5d4-f0c0739c4c3a"), // 0b · 115 mục đã lọc, riêng Tiara Edu
+  // ----- Kho thần số học GEIN (nguồn tra cứu, KHÔNG phải nguồn chủ đề marketing) -----
+  // 21/8: chốt dùng Master DB làm nguồn chính. Bảng 0b giữ lại làm bản lưu nguyên văn.
+  tshMaster:  optionalEnv("NOTION_DS_TSH_MASTER",  "3c357548-0c6a-8093-9543-000ba027b53a"), // Notion_Master_DB — 398 mục đã bổ nhỏ theo chỉ số/con số
+  tshChiSo:   optionalEnv("NOTION_DS_TSH_CHI_SO",  "3c357548-0c6a-8051-915d-000b3508bc76"), // He_Thong_21_Chi_So_MFS — 21 định nghĩa + cách tính
+  tshYNghia:  optionalEnv("NOTION_DS_TSH_Y_NGHIA", "3c357548-0c6a-80b1-84ce-000bc0cae1ab"), // ý nghĩa chung các con số — 13 dòng, đủ 4 trụ + năng lượng +/-/++
+  tshNguyenVan: optionalEnv("NOTION_DS_TSH_NGUYEN_VAN", "22a9af42-8a2d-4f4b-a5d4-f0c0739c4c3a"), // 0b · 115 mục nguyên văn (chỉ tra khi cần bài dài)
 };
 
 export const NOTION_PARENT_PAGE_ID = optionalEnv(
@@ -51,7 +55,7 @@ export const C = {
   ngayDang: "Ngày đăng",
   gioDang: "Giờ đăng",
   dinhDang: "Định dạng",
-  mucTieu: "Mục tiêu",
+  tuyen: "Tuyến nội dung",
   gocNhin: "Góc nhìn",
   chatLieuNguon: "Chất liệu nguồn",
   canCu: "Căn cứ",
@@ -83,7 +87,6 @@ export const CL = {
   diemHieuQua: "Điểm hiệu quả",
   trangThai: "Trạng thái",
   hanDung: "Hạn dùng",
-  mucTieuPhuHop: "Mục tiêu phù hợp",
 };
 
 // ==================== VÒNG ĐỜI TRẠNG THÁI ====================
@@ -100,9 +103,19 @@ export const TT = {
   loi: "Lỗi – cần xem",
 };
 
-// ==================== BẢY MỤC TIÊU ====================
-// Tỷ trọng mặc định cho 35 bài/tuần. Báo cáo có thể điều chỉnh trong biên độ ±30%.
-export const MUC_TIEU = [
+// ==================== BẢY TUYẾN NỘI DUNG ====================
+// ĐỌC KỸ CHỖ NÀY — 21/8 đã tách hẳn hai khái niệm từng bị gọi chung là "mục tiêu":
+//
+//   TUYẾN NỘI DUNG (dưới đây, 7 tuyến) = bài này thuộc dòng nội dung nào.
+//     Máy tự gán cho từng bài. Âu Dương KHÔNG phải phân loại tay.
+//
+//   MỤC TIÊU TUẦN (MUC_TIEU_TUAN bên dưới) = tuần này Page muốn đạt cái gì.
+//     Âu Dương chọn 1 lần/tuần ở bảng "Cấu hình nội dung tuần".
+//     Nó KHÔNG gán vào bài nào cả — nó xô lệch tỷ trọng giữa 7 tuyến.
+//
+// `khoi` phải khớp đúng tên khối trong scripts/writing-style.md — đừng đổi.
+// Tỷ trọng mặc định cộng lại đúng 35 bài/tuần.
+export const TUYEN = [
   { id: 1, ten: "Nhận diện bản thân", khoi: "MỤC TIÊU 1", nguoiDoc: "con", clip: 12, baiViet: 0 },
   { id: 2, ten: "Giải mã bố mẹ", khoi: "MỤC TIÊU 2", nguoiDoc: "con", clip: 5, baiViet: 3 },
   { id: 3, ten: "Dẫn tới test", khoi: "MỤC TIÊU 3", nguoiDoc: "con", clip: 4, baiViet: 1 },
@@ -111,6 +124,65 @@ export const MUC_TIEU = [
   { id: 6, ten: "Bằng chứng & uy tín", khoi: "MỤC TIÊU 6", nguoiDoc: "mẹ", clip: 0, baiViet: 2 },
   { id: 7, ten: "Mời mua", khoi: "MỤC TIÊU 7", nguoiDoc: "cả hai", clip: 0, baiViet: 0 },
 ];
+
+// ==================== MỤC TIÊU TUẦN ====================
+// Âu Dương chọn 1 giá trị ở cột "Mục tiêu tuần" (bảng Cấu hình nội dung tuần).
+//
+// HAI TẦNG CTA — đừng trộn:
+//   Tầng CHUYỂN ĐỔI: chỉ có ĐÚNG HAI đích, cả hai đều ở landing page —
+//     làm bài test, hoặc mua hàng. Tự động hoá đã dựng sẵn ở đó. TUYỆT ĐỐI
+//     không đẻ thêm hành động chuyển đổi nào khác (nhắn tin Page, điền form
+//     riêng, comment ngày sinh). Mỗi hành động mới là một nhánh phải tự vận hành tay.
+//   Tầng TƯƠNG TÁC: thay đổi theo mục tiêu tuần — tag bạn, chia sẻ, bình luận.
+//     Đây mới là chỗ mục tiêu tuần có tiếng nói.
+//
+// Số dưới đây là cộng/trừ số bài của từng tuyến so với tỷ trọng mặc định.
+// Tổng mỗi dòng bằng 0 nên vẫn ra đúng 35 bài. Tuyến nào bị trừ về 0 thì sàn là 1.
+// Để trống = chạy tỷ trọng mặc định.
+export const MUC_TIEU_TUAN = {
+  "Tăng tiếp cận": {
+    "Nhận diện bản thân": +3, "Thực trạng & phân tích": +1,
+    "Dẫn tới test": -2, "Đào tạo thị trường": -1, "Bằng chứng & uy tín": -1,
+  },
+  "Tăng tương tác": {
+    "Giải mã bố mẹ": +4, "Nhận diện bản thân": +1,
+    "Đào tạo thị trường": -2, "Thực trạng & phân tích": -2, "Bằng chứng & uy tín": -1,
+  },
+  "Tăng làm test": {
+    "Dẫn tới test": +5,
+    "Nhận diện bản thân": -2, "Đào tạo thị trường": -2, "Thực trạng & phân tích": -1,
+  },
+  "Bán hàng": {
+    "Mời mua": +4, "Bằng chứng & uy tín": +2, "Dẫn tới test": +2,
+    "Nhận diện bản thân": -4, "Đào tạo thị trường": -2, "Thực trạng & phân tích": -2,
+  },
+};// ==================== NGUỒN CHẤT LIỆU CHO TỪNG TUYẾN ====================
+// Kho chủ đề chỉ có ~62 góc nhìn marketing, mà một tuần ngốn 35 bài × 2 chất liệu.
+// Chạy 2 tuần là lặp lại toàn bộ. Kho thần số học GEIN (Master DB, 398 mục) gánh
+// phần lớn tuyến nói về con người — agent viết lại theo văn phong và mục tiêu tuần,
+// KHÔNG chép nguyên.
+//
+// Tuyến không có tên ở đây vẫn lấy từ Kho chủ đề như cũ: "Thực trạng & phân tích"
+// và "Bằng chứng & uy tín" cần tin thời sự và số liệu thật, thần số học không thay được.
+export const TUYEN_DUNG_TSH = [
+  "Nhận diện bản thân",
+  "Giải mã bố mẹ",
+  "Dẫn tới test",
+];
+
+// Chương nào của Master DB được phép ra bài công khai.
+// Bỏ Chương 6 (tư duy coaching) và Chương 7 (buổi học chuyên sâu) — đó là tài liệu
+// đào tạo nội bộ, đăng lên Page là lộ giáo trình.
+export const TSH_CHUONG_DUNG_DUOC = [
+  "Chương 1: Tổng quan",
+  "Chương 2: Định nghĩa chỉ số",
+  "Chương 3: Phân tích Đường đời",
+  "Chương 4: Phân tích các số",
+  "Chương 5: Bộ số",
+];
+
+// Trần ký tự nhét vào cột "Chất liệu nguồn" (Notion chặn 2.000 ký tự/ô).
+export const TRAN_CHAT_LIEU = { chinh: 1100, phu: 500 };
 
 export const TAM_GOC_NHIN = [
   "Số liệu", "Cơ chế", "Hậu quả", "Phản biện",
