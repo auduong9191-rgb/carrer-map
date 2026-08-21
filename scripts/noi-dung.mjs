@@ -400,7 +400,7 @@ async function kiemRanhGioi(lo) {
 
 CHẶN nếu bài vi phạm bất kỳ điều nào:
 1. Lộ tên riêng thật của người thân (chồng/con của tác giả) — chất liệu cá nhân phải được ẩn danh hoá thành "một bạn học sinh", "một gia đình Tiara Edu từng đồng hành".
-2. Có số liệu thị trường mà KHÔNG gọi đúng tên nguồn cụ thể. Nói lướt kiểu "theo thống kê", "nhiều nghiên cứu chỉ ra" mà không có tên nguồn = vi phạm.
+2. Có SỐ LIỆU cụ thể (con số, phần trăm, thống kê) mà KHÔNG gọi đúng tên nguồn cụ thể — điều này BẮT BUỘC, phải chặn. Nói lướt kiểu "theo thống kê", "nhiều nghiên cứu chỉ ra" mà không có tên nguồn = vi phạm. Các loại thông tin KHÔNG phải số liệu (nhận định, xu hướng chung, kinh nghiệm thực tế, quan điểm) thì KHÔNG bắt buộc nêu nguồn — có nguồn thì tốt, nhưng thiếu nguồn ở nhóm này KHÔNG được tính là vi phạm điều 2.
 3. Kết luận bố mẹ sai / cổ hủ / không hiểu gì, hoặc có giọng mỉa mai bố mẹ, hoặc làm con thấy mình là nạn nhân còn bố mẹ là đối thủ.
 4. Nội dung gây tranh cãi mạnh, đụng tôn giáo/chính trị, không đúng thuần phong mỹ tục, hoặc không phù hợp hình ảnh người làm giáo dục.
 5. Sai bộ xưng hô: bài cho CON phải xưng "cô" gọi "con"; bài cho MẸ phải xưng "mình" gọi "bạn"/"mẹ". (Mục tiêu 1,2,3,4 là cho con. Mục tiêu 5,6 là cho mẹ.)
