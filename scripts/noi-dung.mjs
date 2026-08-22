@@ -16,7 +16,7 @@ import {
   nowVietnam, isoDateVietnam, congNgay, optionalEnv,
 } from "./lib/cau-hinh.mjs";
 import {
-  docTatCa, capNhatTrang, chuyenTrang, propText, propSelect,
+  docTatCa, capNhatTrang, chuyenTrang, propText, propSelect, propNumber,
   layTitle, layText, laySelect, layDate,
 } from "./lib/notion.mjs";
 import { hoiGemini } from "./lib/gemini.mjs";
@@ -242,11 +242,21 @@ function docDong(r) {
   };
 }
 
+// 22/8 — theo yêu cầu Âu Dương: lỗi do MÁY tự phát hiện (crash khi viết, hoặc
+// vi phạm ranh giới cứng) không còn nằm lì ở trạng thái "Lỗi – cần xem" chờ
+// sửa tay nữa. Coi đây là tín hiệu "chất liệu/góc nhìn này có vấn đề", tự động
+// đưa chủ đề về Kho tiêu đề để dành để dùng lại sau bằng góc nhìn khác — đúng
+// hệt cách nút "🗑 Bỏ" trên Telegram đang làm với bài đã duyệt.
+// Vẫn báo Telegram để Âu Dương biết, không im lặng.
 async function danhDauLoi(bai, lyDo) {
-  await capNhatTrang(bai.pageId, {
-    [C.trangThai]: propSelect(TT.loi),
-    [C.goiYSua]: propText(lyDo),
-  });
+  await capNhatTrang(bai.pageId, { [C.goiYSua]: propText(lyDo) });
+  await chuyenTrang(bai.pageId, DS.khoTieuDe);
+  await capNhatTrang(bai.pageId, { "Số lần bị bỏ": propNumber(1) });
+  await guiTin(
+    `⚠️ <b>Máy tự phát hiện lỗi, đã cất chủ đề</b> — ${bai.tieuDe}\n` +
+    `Lý do: ${lyDo}\n` +
+    `Đã chuyển về Kho tiêu đề để dành, có thể dùng lại sau bằng góc nhìn khác. Không cần chị làm gì thêm — nhưng nếu cùng một chất liệu bị lỗi lặp lại nhiều lần, nên sửa gốc ở bảng "0 · Kho chủ đề".`
+  );
 }
 
 // ==================== VIẾT MỘT BÀI ====================

@@ -256,7 +256,7 @@ export const NGAN_SACH_TOKEN = {
 
 // ==================== CÁC HẰNG SỐ KHÁC ====================
 export const HAN_DUNG_NGAY = 90;              // chất liệu thời sự sống 90 ngày
-export const SO_VONG_VIET_LAI_TOI_DA = 2;
+export const SO_VONG_VIET_LAI_TOI_DA = 3;
 export const NGUONG_MAU_TOI_THIEU = 5;        // dưới 5 bài thì không điều chỉnh tỷ trọng
 export const BIEN_DO_DIEU_CHINH = 0.3;        // ±30% mỗi tuần
 export const KHUNG_DO_NGAY = 30;              // khung quyết định kaizen

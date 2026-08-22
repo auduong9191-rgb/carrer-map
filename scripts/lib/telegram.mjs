@@ -91,19 +91,12 @@ export function dungBangTinHomNay(ngayStr, dong) {
 }
 
 // ==================== LÔ DUYỆT NỘI DUNG ====================
-// callback_data giới hạn 64 byte — page id Notion bỏ dấu gạch là 32 ký tự, vừa đủ.
+// 22/8 — theo yêu cầu Âu Dương: Telegram chỉ còn để XEM/BÁO, không bấm nút nữa.
+// Mọi thao tác (duyệt, bỏ, sửa caption, sửa thẻ chữ) đều làm trực tiếp trên
+// Notion bằng cách đổi cột "Trạng thái" hoặc sửa thẳng nội dung. Trả về null
+// để guiTin không gắn nút bấm nào vào tin nhắn.
 export function nutDuyet(pageId) {
-  const id = String(pageId).replace(/-/g, "");
-  return [
-    [
-      { text: "✅ Duyệt", callback_data: `ok:${id}` },
-      { text: "✏️ Gợi ý sửa", callback_data: `fix:${id}` },
-    ],
-    [
-      { text: "📝 Sửa tay", callback_data: `own:${id}` },
-      { text: "🗑 Bỏ", callback_data: `no:${id}` },
-    ],
-  ];
+  return null;
 }
 
 export function dungTinDuyet(bai) {
@@ -123,11 +116,8 @@ export function dungTinDuyet(bai) {
 
 export async function guiLoDuyet(danhSach, tieuDeLo) {
   if (danhSach.length === 0) return;
-  await guiTin(`📬 <b>${tieuDeLo}</b> — ${danhSach.length} bài chờ duyệt`);
+  await guiTin(`📬 <b>${tieuDeLo}</b> — ${danhSach.length} bài chờ duyệt trên Notion (bảng "3 · Nội dung tuần này")`);
   for (const bai of danhSach) {
-    await guiTin(dungTinDuyet(bai), { nutBam: nutDuyet(bai.pageId) });
+    await guiTin(dungTinDuyet(bai));
   }
-  await guiTin("Duyệt hết một lượt:", {
-    nutBam: [[{ text: `✅ Duyệt tất cả ${danhSach.length} bài`, callback_data: `okall:${danhSach[0].ngayDang}` }]],
-  });
 }
