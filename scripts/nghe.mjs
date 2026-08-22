@@ -118,8 +118,12 @@ ${tenDaCo.slice(-120).map((t) => `- ${t}`).join("\n")}
 
 Chỉ lấy thông tin có nguồn thật, có URL bài báo cụ thể (KHÔNG phải URL trang chủ). KHÔNG bịa số liệu. Không tìm được gì thật sự mới thì trả về mảng rỗng.
 
+QUAN TRỌNG — trường "truth" PHẢI mở đầu bằng đúng tên đơn vị công bố số liệu (suy ra từ sourceUrl: tên báo như "báo Tuổi Trẻ", "báo Lao Động", "VnExpress"; hoặc tên cơ quan như "Bộ GD-ĐT", "Bộ Nội vụ", "Chính phủ"...), rồi mới nêu số liệu. Ví dụ đúng: "Theo báo Tuổi Trẻ, mức điểm chuẩn... chênh lệch đến 15 điểm." Ví dụ SAI (cấm dùng): "Theo dữ liệu thị trường lao động...", "Theo thống kê..." — những cụm chung chung không nêu tên nguồn cụ thể sẽ bị agent viết bài chặn lại sau này, gây thiếu bài trên Page.
+
+Riêng phần nào lấy từ danh sách "từ khoá đang được tìm nhiều nhất" ở trên (ví dụ: mức độ hot, thứ hạng tìm kiếm, việc một chủ đề đang được quan tâm nhiều) — không phải số liệu từ bài báo — thì PHẢI ghi rõ "Theo số liệu xu hướng tìm kiếm Google Trends" làm nguồn cho phần đó, không được gộp chung vào tên báo.
+
 Trả về ĐÚNG một object JSON:
-{"ketQua":[{"title":"...","misconception":"...","truth":"số liệu cụ thể","newAngle":"...","sourceUrl":"https://..."}]}
+{"ketQua":[{"title":"...","misconception":"...","truth":"Theo <tên nguồn cụ thể>, số liệu cụ thể...","newAngle":"...","sourceUrl":"https://..."}]}
 Tối đa 3 phần tử.`;
 
   const kq = await hoiGemini(prompt, {
