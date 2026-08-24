@@ -83,6 +83,7 @@ export const CL = {
   nguonChatLieu: "Nguồn chất liệu",
   nguonThamKhao: "Nguồn tham khảo",
   ngay: "Ngày",                        // ngày của chất liệu — mốc tính hạn 90 ngày
+  mucTieuPhuHop: "Mục tiêu phù hợp",
   soLanDaDung: "Số lần đã dùng",
   diemHieuQua: "Điểm hiệu quả",
   trangThai: "Trạng thái",
