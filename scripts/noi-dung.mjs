@@ -41,7 +41,7 @@ async function main() {
   console.log("1. Lấy các dòng đã duyệt chủ đề, đang chờ viết...");
   let rows = await docTatCa(DS.choViet, {
     filter: {
-      or: ngayCanViet.map((n) => ({ property: C.ngayDang, date: { equals: n } })),
+      property: C.ngayDang, date: { on_or_before: ngayCanViet[ngayCanViet.length - 1] },
     },
   });
 
