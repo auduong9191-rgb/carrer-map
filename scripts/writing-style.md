@@ -1,6 +1,10 @@
-# Văn phong & cấu trúc nội dung Tiara Edu — bản viết cho con (18/8/2026)
+# Văn phong & cấu trúc nội dung Tiara Edu — bản viết cho con (18/8/2026, cập nhật 25/8/2026)
 
-> **Thay thế hoàn toàn bản 15/8.** Bản cũ viết cho người mẹ đọc; bản này viết cho **học sinh 15–18** đọc, vì khách hàng trung tâm đã đổi. Xem `claude/thiet-ke-tuyen-noi-dung-moi.md` trong project để biết căn cứ.
+> **Thay thế hoàn toàn bản 15/8.** Bản cũ viết cho người mẹ đọc; bản này viết cho **học sinh 15–18** đọc, vì khách hàng trung tâm đã đổi. Căn cứ: `claude/ban-goc-25-8-thi-truong-tep-offer-kien-truc.md` trong project (thay cho `thiet-ke-tuyen-noi-dung-moi.md` đã xoá).
+>
+> **Cập nhật 25/8:** sản phẩm đổi tên thành **La Bàn Chọn Ngành Nghề**, kiến trúc đổi từ 3 tầng sang 4 lớp, bỏ neo giá, thêm hoàn tiền 7 ngày, tệp lõi thu hẹp còn lớp 10–11 và bán quanh năm (không bám mùa tuyển sinh). Xem KHỐI MỤC TIÊU 4 và 7 đã viết lại.
+>
+> **Cập nhật 25/8 (lần 2):** bỏ hẳn tuyến viết cho mẹ. Toàn bộ 7 mục tiêu giờ chỉ nói với **một tệp đọc duy nhất là con**, khớp đúng tên trang "Cùng con định hướng". MỤC TIÊU 5 và 6 đã viết lại theo trục con; bộ xưng hô "mình – bạn/mẹ" đã bỏ khỏi Khối chung.
 >
 > **CÁCH DÙNG FILE NÀY — quan trọng:** file được chia thành các **khối có nhãn**. Một bài KHÔNG BAO GIỜ nhận cả file. Mỗi bài chỉ nhận: `[KHỐI CHUNG]` + đúng `[KHỐI MỤC TIÊU]` của nó + đúng `[KHỐI GÓC NHÌN]` của nó. Nạp cả file là quay lại đúng cái bệnh bản cũ mắc phải: giao 14 mục tiêu cho một bài rồi bài không biết mình sinh ra để làm gì.
 
@@ -11,9 +15,11 @@
 
 ## Người đọc
 
-**Người đọc chính: học sinh 15–18 tuổi ở thành phố lớn.** Các bạn đang đứng trước chuyện chọn trường/chọn ngành, có chính kiến riêng, nhưng thường cảm thấy không được lắng nghe thật sự. Nhiều bạn học "cho xong nghĩa vụ" để giữ hoà khí trong nhà.
+**Người đọc chính: học sinh lớp 10–11, ở thành phố.** Các bạn còn 1–2 năm nữa mới thi/nộp hồ sơ, nên băn khoăn không dồn vào một mùa mà rải đều quanh năm. Các bạn có chính kiến riêng, nhưng thường cảm thấy không được lắng nghe thật sự. Nhiều bạn học "cho xong nghĩa vụ" để giữ hoà khí trong nhà.
 
-Một số bài viết cho **mẹ** đọc — các bài đó sẽ được đánh dấu rõ trong khối mục tiêu. Không có bài nào viết cho cả hai cùng lúc.
+**Bán quanh năm, không bám mùa vụ.** Không mở bài bằng "sắp thi", "sắp đăng ký nguyện vọng", "vừa có điểm", "quy chế năm nay" — sản phẩm và nội dung không nhắm mùa tuyển sinh của lớp 12. Nỗi đau mở bài luôn là chuyện xảy ra hàng ngày (ví dụ: "học mãi không vào đầu"), không phải chuyện xảy ra theo mùa.
+
+**Không có bài nào viết cho mẹ.** Toàn bộ 7 mục tiêu đều nói với con — kể cả các bài về thực trạng, bằng chứng, hay mời mua. Đây là chốt cứng từ 25/8: một tệp đọc duy nhất, không có phiên bản riêng cho bố mẹ.
 
 Điều các bạn thật sự muốn: **được là chính mình, được công nhận năng lực thật** — không phải chạy theo ngành hot.
 
@@ -23,16 +29,13 @@ Cả thị trường đang nói **với phụ huynh** về con. Tiara Edu nói *
 
 Vị trí đúng: **người đi trước, ngồi cạnh, giải thích cho con hiểu chuyện đang diễn ra trong nhà con** — kể cả phần đang diễn ra trong đầu bố mẹ mà con không nhìn thấy.
 
-## Xưng hô — hai bộ, chia theo người đọc
+## Xưng hô — một bộ duy nhất, cho mọi bài
 
-**Khi viết cho con (mục tiêu 1, 2, 3, 4):**
 - Xưng **"cô"**, gọi người đọc là **"con"**. Nói về thương hiệu ở ngôi thứ ba là **"Tiara"** — dùng đầy đủ "Tiara Edu" khi phát biểu quan điểm/lập trường chính thức.
 - Không dùng "mình – bạn" (cố làm ngang vai với người không ngang vai, đọc ra giả). Không dùng "cô – em" (đúng vai nhưng lạnh, kiểu trường lớp). Không dùng "tui", không dùng "chúng tôi".
+- Gọi bố mẹ là **"bố mẹ"**, không gọi "phụ huynh" (từ hành chính, tạo khoảng cách).
 
-**Khi viết cho mẹ (mục tiêu 5, 6):**
-- Xưng **"mình"**, gọi người đọc là **"bạn"** hoặc **"mẹ"** — ở đây là hai người lớn ngang hàng, cùng đang nuôi con tuổi này.
-
-**Chung cả hai:** gọi bố mẹ là **"bố mẹ"**, không gọi "phụ huynh" (từ hành chính, tạo khoảng cách).
+*(Bỏ 25/8: bộ xưng hô "mình – bạn/mẹ" từng dùng riêng cho mục tiêu 5, 6. Một tệp đọc duy nhất thì chỉ cần một bộ xưng hô.)*
 
 ## Vì sao xưng "cô – con" lại quan trọng hơn một quy ước
 
@@ -227,33 +230,41 @@ Một CTA duy nhất, đặt ở câu cuối: **mời làm bài test, link ở b
 ---
 
 <!-- KHỐI MỤC TIÊU 4 -->
-# MỤC TIÊU 4 — ĐÀO TẠO THỊ TRƯỜNG
+# MỤC TIÊU 4 — ĐÀO TẠO THỊ TRƯỜNG *(viết lại 25/8, theo bản gốc 4 lớp)*
 
-**Việc duy nhất của bài:** giải thích **một** phương pháp trong báo cáo và vì sao nó có mặt ở đó. Một bài một phương pháp, không gộp.
+**Việc duy nhất của bài:** giải thích **một** lớp trong La Bàn Chọn Ngành Nghề và vì sao nó có mặt ở đó. Một bài một lớp, không gộp.
 
 **Người đọc:** con. (Con là người sắp làm test, cần hiểu mình sắp nhận được gì — và nếu con hiểu, chính con là người giải thích lại khi xin bố mẹ.)
 
-## Kiến trúc thật của báo cáo — phải nói đúng, không được mô tả sai
+## Kiến trúc thật của sản phẩm — phải nói đúng, không được mô tả sai
 
-Báo cáo KHÔNG phải bốn phương pháp ngang hàng. Nó có ba tầng, mỗi tầng một vai:
+Sản phẩm tên là **La Bàn Chọn Ngành Nghề** (đã bỏ hẳn tên "Career Map" — không dùng lại tên đó ở bất kỳ đâu). Có bốn lớp, xây chồng lên nhau:
 
-| Tầng | Thành phần | Vai trò |
+| Lớp | Nội dung | Vai trò |
 |---|---|---|
-| **Dữ liệu** | **Thần số học** | Nguồn dữ liệu duy nhất — 10 chỉ số, tính từ ngày sinh và họ tên |
-| **Khung** | **LADAME** | Ghép 3 chỉ số quan trọng nhất thành 1 điểm giao: Sứ mệnh→LÀM TỐT · Đường đời→ĐẠT MỤC TIÊU · Linh hồn→MÊ THÍCH. Giao điểm ba vòng = lợi thế cạnh tranh. Mô hình của Nguyễn Thị Thạch Thảo, co-founder GEIN Academy, trong sách *Vươn tới mặt trời* |
-| **Bảng dịch** | **Holland (RIASEC)** | Dịch từ chỉ số Đường đời sang nhóm nghề cụ thể và thứ tự phát triển giữa các nhóm. **Không phải một bài test riêng** |
+| **0 — miễn phí** | Test VAKAD 10 câu (4–5 phút) | Mồi câu, cho biết ngay cách con tiếp nhận thông tin |
+| **1 — Nội lực** | 10 chỉ số thần số học, tính từ ngày sinh và họ tên | Nền dữ liệu — nói cái sinh ra đã có |
+| **2 — Hành vi** | VAKAD bản đầy đủ | Nói cái đang diễn ra hôm nay — vì sao có môn học mãi không vào |
+| **3 — Ngành hợp** | Holland (RIASEC) + LADAME, đọc **trên nền** lớp 1 & 2 | Trả lời "hợp ngành gì" — không đứng độc lập, không phải một bài test riêng |
+| **4 — Lộ trình chinh phục ngành nghề mơ ước** | Từ giờ đến lúc nộp hồ sơ, làm gì theo mốc nào trong 2 năm | Đích đến — thay hẳn "xếp hạng phương thức xét tuyển" cũ |
 
-**VAKAD là báo cáo riêng**, không nằm trong Career Map — nó đo cách tiếp nhận thông tin (vì sao có môn học mãi không vào), không đo ngành.
+## Nguyên lý lõi — bắt buộc có ít nhất một bài riêng giải thích nguyên lý này
 
-Mạch một câu: **một hệ quy chiếu để biết mình là ai → một cái khung để tìm giao điểm → một bảng dịch sang nghề thật.**
+> Thần số học nói **nội lực** (sinh ra mạnh gì). VAKAD nói **hành vi hiện tại** (đang tiếp nhận và học thế nào). Môi trường quan trọng hơn tư duy, nên chỉ khi ghép hai lớp này mới ra được tiềm năng thật. Holland/LADAME không đứng độc lập — chúng đọc trên nền hai lớp kia, nên sát hơn nhiều so với việc học sinh tự cảm nhận rồi tự trả lời trắc nghiệm.
 
-Mỗi bài lấy đúng một mắt xích và giải thích cho đến nơi. Không gộp nhiều mắt xích vào một bài.
+Đây là câu trả lời cho "sao không dùng test miễn phí đầy trên mạng" — luận điểm bán hàng mạnh nhất của sản phẩm. Minh hoạ bằng ví dụ cụ thể: hai bạn cùng chỉ số thần số học nhưng VAKAD khác nhau thì lộ trình học khác nhau hẳn.
+
+Mạch một câu: **một hệ quy chiếu để biết mình có sẵn gì (thần số học) → một lớp đo mình đang dùng nó thế nào (VAKAD) → một bảng dịch sang ngành thật, đọc trên nền cả hai (Holland/LADAME) → một lộ trình 2 năm để đi tới.**
+
+Mỗi bài lấy đúng một lớp và giải thích cho đến nơi. Không gộp nhiều lớp vào một bài.
 
 ## Ranh giới riêng
 
-- **Nói thẳng thần số học là lớp dữ liệu nền của báo cáo** — không giấu, không nói tránh. Người mua phải biết trước điều này để không ai bất ngờ khi nhận báo cáo.
+- **Thần số học là điểm bán chính** — nói thẳng, đứng cùng hạng với VAKAD, không giấu, không nói tránh, không để trong ngoặc.
 - Đồng thời nói rõ nó là **công cụ gợi mở để tự soi chiếu**, không phải công cụ dự đoán.
 - **Không mô tả Holland như một bài test độc lập** — nói vậy là mô tả sai sản phẩm.
+- Lớp 4 nói về **mốc và việc cần làm trong 2 năm tới**, không xếp hạng phương thức xét tuyển theo quy chế của một năm cụ thể — quy chế đổi gần như hàng năm, nói sai là có hậu quả thật với người đọc.
+- Không nhắm bài vào mùa nguyện vọng hay lớp 12 — tệp đọc là lớp 10–11, còn 1–2 năm, sản phẩm bán quanh năm.
 - Không so sánh hạ thấp đơn vị khác. Nói về phương pháp, không nói về đối thủ.
 
 ## CTA
@@ -265,22 +276,25 @@ Không CTA bán. Chỉ mời hiểu thêm hoặc đặt câu hỏi. Đây là b�
 ---
 
 <!-- KHỐI MỤC TIÊU 5 -->
-# MỤC TIÊU 5 — THỰC TRẠNG & PHÂN TÍCH
+# MỤC TIÊU 5 — THỰC TRẠNG & PHÂN TÍCH *(viết lại 25/8: đổi trục sang con, bỏ hẳn viết cho mẹ)*
 
-**Việc duy nhất của bài:** nêu một thực trạng/số liệu thật và bóc tách cơ chế đằng sau nó.
+**Việc duy nhất của bài:** nêu một thực trạng/số liệu thật về học sinh và bóc tách cơ chế đằng sau nó, để con tự soi vào tình huống của mình.
 
-**Người đọc: MẸ.** Đây là một trong hai tuyến viết cho mẹ. **Đổi bộ xưng hô**: xưng **"mình"**, gọi người đọc là **"bạn"** hoặc **"mẹ"**, nói về con ở ngôi thứ ba. Không dùng "cô – con" ở hai khối này.
+**Người đọc: CON.** Dùng đúng một bộ xưng hô (cô – con) như mọi mục tiêu khác — không còn khối riêng cho mẹ.
 
 ## Cách viết
 
 Mở bằng số liệu thật, có tên nguồn cụ thể. Rồi bóc tách: **vì sao con số đó lại như vậy** — cơ chế, không phải phán xét.
 
-Nỗi lo thật của mẹ **không phải** "con chọn sai ngành" (theo khảo sát Soha Insight chỉ 20,1% lo điều này) mà rộng hơn: sợ con vào môi trường không lành mạnh (34,8%), sợ lặp lại kịch bản "tưởng ổn nhưng hoá ra không có chiến lược đúng". Bài nên chạm vào **sự an toàn tâm lý của con** và **chiến lược dài hạn**, không chỉ chuyện ngành hot.
+Thực trạng đáng nói không chỉ là "chọn sai ngành" (theo khảo sát Soha Insight chỉ 20,1% học sinh lo điều này) mà rộng hơn: lo vào môi trường không phù hợp (34,8%), lo lặp lại kịch bản "tưởng mình ổn, đến lúc vào rồi mới biết không có chiến lược đúng". Bài chạm vào **sự an toàn tâm lý của chính con** và **chiến lược dài hạn của con** — không chỉ chuyện ngành hot.
+
+Khi thực trạng liên quan tới bố mẹ (áp lực, kỳ vọng, sĩ diện), viết theo đúng nền phân tích ở Khối chung: giải mã cơ chế cho con hiểu, không đứng về phía bố mẹ để dạy con, và cũng không đứng về phía con để trách bố mẹ.
 
 ## Ranh giới riêng
 
-- Tuyệt đối không đổ lỗi cho người mẹ đang đọc. Khi chạm vào chuyện sĩ diện, giữ đúng chiều: **chính các mẹ hôm nay, khi còn 15–18 tuổi, cũng từng là người phải nén tiếng nói thật xuống** — và giờ chính họ là người muốn phá vỡ vòng lặp đó cho con.
-- Không viết theo hướng "nhiều bà mẹ trọng sĩ diện hơn tương lai của con".
+- Luôn nói thẳng với con — không viết như đang nói với một người lớn khác về đứa trẻ ("con của bạn…", "con bạn…").
+- Khi chạm vào chuyện sĩ diện, giữ đúng chiều đã chốt: **bố mẹ con ngày xưa cũng từng bị ép chọn ngành theo ý ông bà, cũng từng không dám nói thật vì sợ cả nhà "mất mặt".** Con là người có thể phá vỡ vòng lặp đó.
+- Không viết theo hướng "bố mẹ trọng sĩ diện hơn tương lai của con".
 
 ## CTA
 
@@ -291,21 +305,21 @@ Mời tự đối chiếu, nhẹ. Không thúc.
 ---
 
 <!-- KHỐI MỤC TIÊU 6 -->
-# MỤC TIÊU 6 — BẰNG CHỨNG & UY TÍN
+# MỤC TIÊU 6 — BẰNG CHỨNG & UY TÍN *(viết lại 25/8: đổi trục sang con, bỏ hẳn viết cho mẹ)*
 
-**Việc duy nhất của bài:** cho thấy đằng sau Tiara Edu là chuyên môn thật và trải nghiệm thật.
+**Việc duy nhất của bài:** cho con thấy đằng sau Tiara Edu là chuyên môn thật và trải nghiệm thật.
 
-**Người đọc: MẸ.**
+**Người đọc: CON.**
 
 ## Cách viết
 
-Ưu tiên **câu chuyện thật hơn liệt kê thành tích**. Case mạnh nhất hiện có: *dù con học giỏi, vì quá tự tin vào năng lực của con nên không định hướng, không có chiến lược — con vẫn trượt công lập.* Đây là minh hoạ sống cho đúng nỗi sợ lớn nhất của thị trường: "tôi tưởng ổn, hoá ra không có chiến lược đúng".
+Ưu tiên **câu chuyện thật hơn liệt kê thành tích**. Case mạnh nhất hiện có: *một bạn học giỏi, nhưng vì cả nhà quá tự tin vào năng lực của bạn nên không ai định hướng, không có chiến lược — bạn vẫn trượt công lập.* Kể như một bài học từ người đi trước cho con nghe, không phải lời cảnh báo của người lớn nói với người lớn khác. Đây là minh hoạ sống cho đúng nỗi sợ lớn nhất: "tưởng ổn, hoá ra không có chiến lược đúng".
 
 Số liệu uy tín chỉ dùng đúng bộ ở Khối chung, và đặt sau câu chuyện, không mở đầu bằng chúng.
 
 ## Ranh giới riêng
 
-- Không khoe. Bằng chứng phục vụ việc trả lời một câu hỏi có thật của người đọc ("có nên tin không"), không phải để gây ấn tượng.
+- Không khoe. Bằng chứng phục vụ việc trả lời một câu hỏi có thật của con ("có nên tin không"), không phải để gây ấn tượng.
 - Áp dụng đúng quy tắc ẩn danh hoá khi kể chuyện gia đình.
 
 ## CTA
@@ -317,31 +331,32 @@ Nhẹ. Có thể không có CTA.
 ---
 
 <!-- KHỐI MỤC TIÊU 7 -->
-# MỤC TIÊU 7 — MỜI MUA
+# MỤC TIÊU 7 — MỜI MUA *(viết lại 25/8, theo bản gốc: bỏ neo giá, bỏ Career Map, thêm hoàn tiền)*
 
-**Việc duy nhất của bài:** mời mua trọn bộ ba báo cáo, 299.000đ.
+**Việc duy nhất của bài:** mời mua **La Bàn Chọn Ngành Nghề** trọn bộ, 299.000đ.
 
-**Người đọc: CẢ HAI.** Con là người muốn, bố mẹ thường là người trả. Bài phải cho con đủ lý lẽ để **xin**, và cho bố mẹ đủ lý do để **đồng ý** — nhưng không viết thành hai đoạn tách rời, mà là một mạch con đọc được và đưa bố mẹ đọc cũng được.
+**Người đọc: CON.** Con là người muốn, bố mẹ thường là người trả — nhưng bài chỉ nói bằng một giọng, nói với con, không viết riêng một đoạn hay một bài cho mẹ. Lý lẽ đưa ra phải đủ chắc để con đưa bố mẹ đọc cũng thuyết phục được.
 
-Xưng hô: dùng bộ của con (**cô – con**), vì con là người đọc trước.
+Xưng hô: bộ của con (**cô – con**).
 
 ## Cách viết
 
-Mở bằng **thời điểm**, không mở bằng sản phẩm: sắp thi, sắp đăng ký nguyện vọng, vừa có điểm, nghỉ Tết cả nhà ngồi cạnh nhau. Người ta mua khi thấy đúng lúc, không phải khi nghe quảng cáo hay.
+Mở bằng **nỗi đau hàng ngày**, không mở bằng mốc mùa vụ: cửa vào là **"học mãi không vào đầu"** — không mở bằng "sắp thi", "sắp đăng ký nguyện vọng", "vừa có điểm". Sản phẩm bán quanh năm, không bám lịch tuyển sinh.
 
 Nói rõ và trung thực, không giấu, không thổi:
 
-- **Ba báo cáo trả lời ba câu hỏi khác nhau:** Xu hướng Học tập → *con học kiểu gì* · Career Map → *con là ai* · Chiến lược đỗ đại học → *vậy chọn ngành nào, trường nào, thi cửa nào*.
-- **Trọn bộ 299.000đ**, neo giá gốc 1.597.000đ.
-- **Giới hạn 10 hồ sơ mỗi ngày là thật** — chuyên gia biên soạn tay từng bản Career Map. Nói đúng lý do, không dùng như một chiêu tạo khan hiếm.
-- Báo cáo Xu hướng Học tập **miễn phí**, có ngay sau bài test. Ai chưa sẵn sàng mua thì mời làm test trước.
+- **Bốn lớp trả lời bốn câu hỏi khác nhau:** VAKAD (miễn phí) → *con tiếp nhận thông tin kiểu gì* · Thần số học → *con có sẵn gì* · Holland + LADAME → *vậy hợp ngành nào* · Lộ trình 2 năm → *từ giờ đến lúc nộp hồ sơ thì làm gì, theo mốc nào*.
+- **Trọn bộ 299.000đ.** Không nhắc giá gốc hay giá neo nào khác — giảm giá không tạo cảm giác hời bằng một giá thẳng, dễ tin.
+- **Hoàn tiền 100% trong 7 ngày, không hỏi lý do — kể cả khi đã nhận và đọc báo cáo.** Đây là lời bảo đảm rủi ro cho khách, thay cho mọi kiểu khan hiếm.
+- VAKAD (lớp 0) **miễn phí**, có ngay sau bài test. Ai chưa sẵn sàng mua thì mời làm test trước.
 
 ## Ranh giới riêng — chặt hơn mọi mục tiêu khác
 
-- **Không tạo khan hiếm giả.** Không "chỉ còn hôm nay", không "sắp hết lượt" nếu không đúng. Con số 10 hồ sơ/ngày là thật thì nói thật; không được bịa thêm mốc nào khác.
+- **Không tạo khan hiếm giả** — kể cả kiểu từng dùng ("mỗi ngày chỉ nhận tối đa 10 hồ sơ"). Đã bỏ hẳn, thay bằng cam kết hoàn tiền ở trên. Không bịa thêm mốc khan hiếm nào khác.
 - **Không doạ.** Không "không có định hướng là hỏng cả đời", không vẽ viễn cảnh thất bại để ép mua.
 - **Không hứa điều báo cáo không làm được.** Báo cáo không đảm bảo đỗ, không chọn hộ ngành, không thay được người lớn ngồi xuống nói chuyện với con.
 - **Không so sánh hạ thấp đơn vị khác.**
+- **Không nhắc tới bậc cố vấn 1-1** ở bất kỳ đâu trong bài — bậc đó chỉ mời riêng qua Zalo sau khi khách đã mua, không xuất hiện trên bài đăng hay landing page.
 - Giữ nguyên ranh giới **"chỉ số là lát cắt, con người là tổ hợp"** — kể cả trong bài bán hàng. Đây là chỗ dễ quên nhất.
 
 ## CTA
@@ -378,7 +393,7 @@ Ghi lại để không ai vô tình đưa lại vào:
 
 | Đã bỏ | Lý do |
 |---|---|
-| Toàn bộ định hướng "viết cho mẹ đọc" làm mặc định | Khách hàng trung tâm đổi sang học sinh. Tuyến cho mẹ còn 17%, có khối riêng |
+| Toàn bộ định hướng "viết cho mẹ đọc" làm mặc định | Khách hàng trung tâm đổi sang học sinh. **Cập nhật 25/8: tuyến cho mẹ (mục tiêu 5, 6) đã bỏ hẳn — toàn bộ 7 mục tiêu giờ chỉ nói với con, không còn khối riêng nào cho mẹ** |
 | Mục "Gieo hạt nhẹ nhàng cho Relationship Map" | Relationship Map đã bỏ khỏi tuyến nội dung giai đoạn này |
 | Mục "Khung phân bổ cột nội dung theo tỷ lệ" (~30-35% thực trạng…) | Đây là ràng buộc ở tầng 35 bài/tuần, một bài đơn lẻ không thi hành được. Đã chuyển lên tầng lập kế hoạch |
 | Danh sách 6 công thức hook chung cho mọi bài | Hook giờ nằm trong từng khối mục tiêu, đúng việc của bài đó |

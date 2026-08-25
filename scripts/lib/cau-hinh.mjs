@@ -115,14 +115,15 @@ export const TT = {
 //
 // `khoi` phải khớp đúng tên khối trong scripts/writing-style.md — đừng đổi.
 // Tỷ trọng mặc định cộng lại đúng 35 bài/tuần.
+// Cập nhật 25/8: bỏ hẳn nguoiDoc "mẹ" / "cả hai" — một tệp đọc duy nhất là con, khớp writing-style.md.
 export const TUYEN = [
   { id: 1, ten: "Nhận diện bản thân", khoi: "MỤC TIÊU 1", nguoiDoc: "con", clip: 12, baiViet: 0 },
   { id: 2, ten: "Giải mã bố mẹ", khoi: "MỤC TIÊU 2", nguoiDoc: "con", clip: 5, baiViet: 3 },
   { id: 3, ten: "Dẫn tới test", khoi: "MỤC TIÊU 3", nguoiDoc: "con", clip: 4, baiViet: 1 },
   { id: 4, ten: "Đào tạo thị trường", khoi: "MỤC TIÊU 4", nguoiDoc: "con", clip: 0, baiViet: 4 },
-  { id: 5, ten: "Thực trạng & phân tích", khoi: "MỤC TIÊU 5", nguoiDoc: "mẹ", clip: 0, baiViet: 4 },
-  { id: 6, ten: "Bằng chứng & uy tín", khoi: "MỤC TIÊU 6", nguoiDoc: "mẹ", clip: 0, baiViet: 2 },
-  { id: 7, ten: "Mời mua", khoi: "MỤC TIÊU 7", nguoiDoc: "cả hai", clip: 0, baiViet: 0 },
+  { id: 5, ten: "Thực trạng & phân tích", khoi: "MỤC TIÊU 5", nguoiDoc: "con", clip: 0, baiViet: 4 },
+  { id: 6, ten: "Bằng chứng & uy tín", khoi: "MỤC TIÊU 6", nguoiDoc: "con", clip: 0, baiViet: 2 },
+  { id: 7, ten: "Mời mua", khoi: "MỤC TIÊU 7", nguoiDoc: "con", clip: 0, baiViet: 0 },
 ];
 
 // ==================== MỤC TIÊU TUẦN ====================
