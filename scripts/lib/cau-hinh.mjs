@@ -33,9 +33,14 @@ export const DS = {
   goiYSua:     optionalEnv("NOTION_DS_GOI_Y_SUA",     "d81cc78d-01ba-447e-9c47-fd61e9e3189d"), // 6 · Gợi ý sửa
   luuTru:      optionalEnv("NOTION_DS_LUU_TRU",       "da99a41a-e869-4bdd-b53a-d486bf70c76f"), // 7 · Lưu trữ đã đăng
   cauHinhTuan: optionalEnv("NOTION_DS_CAU_HINH_TUAN", "2d68bf09-2a11-4955-8f67-8b5b482270a4"),
-  // ----- Kho thần số học GEIN (nguồn tra cứu, KHÔNG phải nguồn chủ đề marketing) -----
-  // 21/8: chốt dùng Master DB làm nguồn chính. Bảng 0b giữ lại làm bản lưu nguyên văn.
-  tshMaster:  optionalEnv("NOTION_DS_TSH_MASTER",  "3c357548-0c6a-8093-9543-000ba027b53a"), // Notion_Master_DB — 398 mục đã bổ nhỏ theo chỉ số/con số
+  // ----- Kho thần số học cho tuyến marketing (nguồn tra cứu, KHÔNG phải nguồn chủ đề) -----
+  // 26/8: đổi nguồn chính sang kho MỚI "Career Map for Teen" theo yêu cầu Âu Dương.
+  // tshMaster = kho mới (40 mục, viết sẵn giọng 15-22 tuổi) — dùng TRƯỚC.
+  // tshDuPhong = thư viện GEIN gốc (228 mục, nguyên văn) — dùng khi kho mới xoay hết
+  // vòng trong tuần, để 3 tuyến TUYEN_DUNG_TSH không lặp bài quá nhanh.
+  // Xem claude/doi-nguon-tsh-sang-kho-career-map-for-teen.md trong project để biết lý do.
+  tshMaster:  optionalEnv("NOTION_DS_TSH_MASTER",  "3859ee9a-8167-4a0c-b3d2-adff6c0c8344"), // Kho chất liệu — Career Map for Teen — 40 mục
+  tshDuPhong: optionalEnv("NOTION_DS_TSH_DU_PHONG", "9c3f49fb-4690-45bf-a8e6-ecb6b6389361"), // Thư viện Thần số học GEIN — Bản đồ thành công — 228 mục, dự phòng
   tshChiSo:   optionalEnv("NOTION_DS_TSH_CHI_SO",  "3c357548-0c6a-8051-915d-000b3508bc76"), // He_Thong_21_Chi_So_MFS — 21 định nghĩa + cách tính
   tshYNghia:  optionalEnv("NOTION_DS_TSH_Y_NGHIA", "3c357548-0c6a-80b1-84ce-000bc0cae1ab"), // ý nghĩa chung các con số — 13 dòng, đủ 4 trụ + năng lượng +/-/++
   tshNguyenVan: optionalEnv("NOTION_DS_TSH_NGUYEN_VAN", "22a9af42-8a2d-4f4b-a5d4-f0c0739c4c3a"), // 0b · 115 mục nguyên văn (chỉ tra khi cần bài dài)
@@ -160,9 +165,9 @@ export const MUC_TIEU_TUAN = {
   },
 };// ==================== NGUỒN CHẤT LIỆU CHO TỪNG TUYẾN ====================
 // Kho chủ đề chỉ có ~62 góc nhìn marketing, mà một tuần ngốn 35 bài × 2 chất liệu.
-// Chạy 2 tuần là lặp lại toàn bộ. Kho thần số học GEIN (Master DB, 398 mục) gánh
-// phần lớn tuyến nói về con người — agent viết lại theo văn phong và mục tiêu tuần,
-// KHÔNG chép nguyên.
+// Chạy 2 tuần là lặp lại toàn bộ. Kho thần số học (tshMaster + tshDuPhong, xem DS
+// phía trên) gánh phần lớn tuyến nói về con người — agent viết lại theo văn phong
+// và mục tiêu tuần, KHÔNG chép nguyên.
 //
 // Tuyến không có tên ở đây vẫn lấy từ Kho chủ đề như cũ: "Thực trạng & phân tích"
 // và "Bằng chứng & uy tín" cần tin thời sự và số liệu thật, thần số học không thay được.
@@ -184,9 +189,9 @@ export const TSH_CHI_SO_DUNG_DUOC = [
   "Ngày sinh",   // 11 mục
 ];
 
-// Chương nào của Master DB được phép ra bài công khai.
-// Bỏ Chương 6 (tư duy coaching) và Chương 7 (buổi học chuyên sâu) — đó là tài liệu
-// đào tạo nội bộ, đăng lên Page là lộ giáo trình.
+// KHÔNG CÒN ÁP DỤNG từ 26/8: cả kho mới (tshMaster) lẫn kho dự phòng (tshDuPhong)
+// đều không có cột "Chương" — đây là dấu vết của Master DB cũ (398 mục) đã bị thay.
+// Giữ lại phòng khi có nguồn khác dùng lại cấu trúc Chương/Module.
 export const TSH_CHUONG_DUNG_DUOC = [
   "Chương 1: Tổng quan",
   "Chương 2: Định nghĩa chỉ số",
@@ -288,3 +293,4 @@ export function congNgay(d, n) {
 export function thuTrongTuan(d) {
   return d.getUTCDay(); // 0 = Chủ nhật
 }
+

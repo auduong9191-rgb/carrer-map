@@ -19,7 +19,7 @@ import {
 } from "./lib/cau-hinh.mjs";
 import {
   docTatCa, taoTrang, capNhatTrang, propTitle, propText, propSelect, propDate, propNumber,
-  layTitle, layText, laySelect, layNumber, layDate, gomIds,
+  layTitle, layText, laySelect, layNumber, layDate, gomIds, docNoiDungTrang,
 } from "./lib/notion.mjs";
 import { hoiGemini } from "./lib/gemini.mjs";
 import { guiTin } from "./lib/telegram.mjs";
@@ -46,7 +46,7 @@ async function main() {
   const kho = await docKhoChuDe(homNay);
   console.log(`   -> ${kho.dung.length} chất liệu dùng được, ${kho.hetHan.length} hết hạn`);
 
-  console.log("2b. Đọc kho thần số học GEIN (Master DB)...");
+  console.log("2b. Đọc kho thần số học (kho mới Career Map for Teen, dự phòng GEIN gốc)...");
   const khoTSH = await docKhoTSH();
   console.log(`   -> ${khoTSH.length} mục thần số học (${TSH_CHI_SO_DUNG_DUOC.join(", ")}) cho tuyến ${TUYEN_DUNG_TSH.join(", ")}`);
   if (khoTSH.length && khoTSH.length < 40) {
@@ -98,7 +98,7 @@ async function main() {
         [C.dinhDang]: propSelect(s.dinhDang),
         [C.tuyen]: propSelect(s.tuyenTen),
         [C.gocNhin]: propSelect(s.gocNhin),
-        [C.chatLieuNguon]: propText(dungChatLieuNguon(s.chatLieu)),
+        [C.chatLieuNguon]: propText(await dungChatLieuNguon(s.chatLieu)),
         [C.canCu]: propText(s.canCu),
         [C.trangThai]: propSelect(TT.choDuyetChuDe),
         [C.soVongVietLai]: propNumber(0),
@@ -231,40 +231,76 @@ async function docKhoChuDe(homNay) {
   return { dung, hetHan };
 }
 
-// Master DB thần số học. Mỗi mục 400-1.900 ký tự — vừa cỡ một bài, agent viết lại
-// theo văn phong Tiara chứ không chép.
+// 26/8: đổi nguồn. Trước đây tshMaster là bảng đã bổ nhỏ theo cột (chỉ số/con số ở
+// property, nội dung ở property "Nội dung chi tiết"). Giờ tshMaster trỏ tới kho MỚI
+// "Career Map for Teen" — nội dung nằm trong THÂN TRANG, không phải property, giống
+// hệt cấu trúc của tshDuPhong (thư viện GEIN gốc). Đọc property trước (rẻ, 1 lệnh cho
+// cả bảng), CHƯA tải nội dung thân trang ở bước này — chỉ tải cho đúng những mục thực
+// sự được chọn vào một bài (xem dungChatLieuNguon), để không phải gọi API thân trang
+// cho toàn bộ ~270 mục mỗi tuần trong khi một tuần chỉ dùng ~40-50 mục.
+//
+// Xếp kho mới lên TRƯỚC, kho dự phòng NỐI VÀO SAU. Con trỏ xoay vòng trong
+// chonChatLieu() vì vậy tự động ưu tiên rút kho mới; khi một tuần rút vượt quá độ
+// dài kho mới, phần dư mới tràn sang kho dự phòng. Đây là lựa chọn Âu Dương đã chọn
+// ngày 26/8 (xem claude/doi-nguon-tsh-sang-kho-career-map-for-teen.md).
 async function docKhoTSH() {
-  if (!DS.tshMaster) return [];
+  const moi = await docNguonTSH(DS.tshMaster, mapNguonTSHMoi, "kho mới (Career Map for Teen)");
+  const duPhong = await docNguonTSH(DS.tshDuPhong, mapNguonTSHDuPhong, "kho dự phòng (GEIN gốc)");
+  return [...moi, ...duPhong];
+}
+
+async function docNguonTSH(dataSourceId, map, nhanLog) {
+  if (!dataSourceId) return [];
   try {
-    const rows = await docTatCa(DS.tshMaster);
+    const rows = await docTatCa(dataSourceId);
     const ds = rows
-      .map((r) => {
-        const p = r.properties;
-        return {
-          pageId: r.id,
-          nguon: "TSH",
-          tieuDe: layText(p["Tiêu đề mục (Name/Title)"]) || layTitle(p["ID"]),
-          suThat: layText(p["Nội dung chi tiết (Content)"]),
-          chiSo: layText(p["Chỉ số / Vị trí"]),
-          conSo: laySelect(p["Con số / Đối tượng"]),
-          chuong: laySelect(p["Chương / Module"]),
-          soLanDaDung: 0,
-          diem: 0,
-        };
-      })
-      .filter((x) =>
-        x.tieuDe &&
-        x.suThat.length >= 150 &&
-        TSH_CHUONG_DUNG_DUOC.includes(x.chuong) &&
-        TSH_CHI_SO_DUNG_DUOC.includes(x.chiSo)
-      );
+      .map(map)
+      .filter((x) => x && x.tieuDe && x.soKyTu >= 150 && TSH_CHI_SO_DUNG_DUOC.includes(x.chiSo));
     // Xáo theo pageId để không phải tuần nào cũng ra đúng thứ tự Notion trả về.
     ds.sort((a, b) => (a.pageId < b.pageId ? -1 : 1));
     return ds;
   } catch (err) {
-    ghiCanhBao({ muc: "nhe", nguon: "Kế hoạch", viec: "Không đọc được kho thần số học", chiTiet: err.message });
+    ghiCanhBao({ muc: "nhe", nguon: "Kế hoạch", viec: `Không đọc được ${nhanLog}`, chiTiet: err.message });
     return [];
   }
+}
+
+// Kho mới: cột "Loại" = "10 Chỉ số" (tổng quan mỗi chỉ số) hoặc "12 Con số Đường đời"
+// (chi tiết theo từng con số, luôn thuộc chỉ số Đường đời) hoặc "Khung triết lý"
+// (KHÔNG phải thần số học — loại bỏ ở đây). suThat để rỗng, tải sau (xem trên).
+function mapNguonTSHMoi(r) {
+  const p = r.properties;
+  const loai = laySelect(p["Loại"]);
+  if (loai === "Khung triết lý") return null;
+  const nhom = layText(p["Nhóm / Chỉ số"]);
+  return {
+    pageId: r.id,
+    nguon: "TSH",
+    tieuDe: layTitle(p["Tiêu đề"]),
+    suThat: "",
+    chiSo: loai === "12 Con số Đường đời" ? "Đường đời" : nhom,
+    conSo: loai === "12 Con số Đường đời" ? nhom : "Tổng quan",
+    soKyTu: layNumber(p["Số ký tự"]),
+    soLanDaDung: 0,
+    diem: 0,
+  };
+}
+
+// Kho dự phòng (thư viện GEIN gốc, 228 mục) — cấu trúc cũ, xem
+// claude/kho-than-so-hoc-gein-nguon-dung-chung.md trong project.
+function mapNguonTSHDuPhong(r) {
+  const p = r.properties;
+  return {
+    pageId: r.id,
+    nguon: "TSH",
+    tieuDe: layTitle(p["Chỉ số & Con số"]),
+    suThat: "",
+    chiSo: laySelect(p["Chỉ số"]),
+    conSo: laySelect(p["Con số"]),
+    soKyTu: layNumber(p["Số ký tự"]),
+    soLanDaDung: 0,
+    diem: 0,
+  };
 }
 
 // LỖ HỔNG 21/8: cột "Chất liệu nguồn" trước nay CHỈ chứa tiêu đề chất liệu + [ids:].
@@ -272,7 +308,23 @@ async function docKhoTSH() {
 // một cái tiêu đề — toàn bộ "Sự thật / Cơ chế thật" và nội dung thần số học không hề
 // tới tay nó. Nay nhét luôn phần nội dung vào sau dòng [ids:], trong trần 2.000 ký tự
 // của một ô rich_text Notion.
-function dungChatLieuNguon(chatLieu) {
+async function dungChatLieuNguon(chatLieu) {
+  // Chất liệu TSH chưa có nội dung (xem docKhoTSH) — tải đúng lúc này, chỉ cho
+  // mục thực sự được chọn. Ghi thẳng vào f.suThat nên nếu mục này còn được chọn
+  // lại ở bài khác trong cùng lần chạy thì không tải lại lần hai.
+  for (const f of chatLieu) {
+    if (f.nguon === "TSH" && !f.suThat) {
+      try {
+        f.suThat = await docNoiDungTrang(f.pageId);
+      } catch (err) {
+        ghiCanhBao({
+          muc: "nhe", nguon: "Kế hoạch", viec: "Không đọc được nội dung trang thần số học",
+          chiTiet: `${f.tieuDe} (${f.pageId}): ${err.message}`,
+        });
+        f.suThat = "";
+      }
+    }
+  }
   const dau = gomIds(chatLieu.map((f) => f.tieuDe), chatLieu.map((f) => f.pageId));
   const than = chatLieu.map((f, i) => {
     const tran = i === 0 ? TRAN_CHAT_LIEU.chinh : TRAN_CHAT_LIEU.phu;
@@ -446,8 +498,9 @@ function chonChatLieu(kho, khoTSH, tuyen, conTro) {
   // 58/62 dòng để trống nên bộ lọc gần như không lọc gì, mà lại bắt Âu Dương phân
   // loại tay từng chất liệu. Nay mọi chất liệu dùng được cho mọi tuyến; việc tuyến
   // nào nặng nhẹ do "Mục tiêu tuần" quyết.
-  // Tuyến nói về con người thì rút từ kho thần số học (398 mục) — nếu kho đó rỗng
-  // thì rơi về Kho chủ đề, không để tuyến nào chạy không.
+  // Tuyến nói về con người thì rút từ kho thần số học (kho mới + kho dự phòng nối
+  // liền, xem docKhoTSH) — nếu kho đó rỗng thì rơi về Kho chủ đề, không để tuyến
+  // nào chạy không.
   const dungTSH = TUYEN_DUNG_TSH.includes(tuyen.ten) && khoTSH.length > 0;
   const nguon = dungTSH ? khoTSH : kho;
   if (nguon.length === 0) return [];

@@ -52,6 +52,29 @@ export async function docTatCa(dataSourceId, body = {}, { maxTrang = 50 } = {}) 
   );
 }
 
+// Đọc toàn văn THÂN TRANG (không phải property) — dùng cho các kho mà nội dung nằm
+// trong nội dung trang thay vì cột rich_text (kho thần số học Career Map for Teen
+// và thư viện GEIN gốc). Chỉ lấy văn bản (rich_text) của các khối cấp 1, đủ dùng vì
+// các trang này không lồng khối con.
+export async function docNoiDungTrang(pageId) {
+  const doan = [];
+  let cursor;
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(
+      `https://api.notion.com/v1/blocks/${pageId}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ""}`,
+      { method: "GET", headers: headers() }
+    );
+    const data = await expectOk(res, `Notion đọc nội dung trang ${pageId}`);
+    for (const b of data.results || []) {
+      const rt = b?.[b.type]?.rich_text;
+      if (Array.isArray(rt) && rt.length) doan.push(rt.map((t) => t.plain_text).join(""));
+    }
+    if (!data.has_more) break;
+    cursor = data.next_cursor;
+  }
+  return doan.filter(Boolean).join("\n");
+}
+
 export async function taoTrang({ dataSourceId, properties, icon }) {
   if (DRY_RUN) {
     console.log(`   [DRY_RUN] sẽ tạo trang Notion: ${JSON.stringify(properties).slice(0, 300)}`);
