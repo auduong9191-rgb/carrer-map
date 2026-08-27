@@ -281,6 +281,12 @@ async function chonNhac(nhom, thoiLuongCan) {
 const MAU_TRANG = "0xFFFFFF";
 const mauNhan = (nhanManh) => (nhanManh ? "0xFF6B57" : "0xF2C14E"); // đỏ cam khi nhấn mạnh, vàng gold mặc định
 
+// Câu Follow cố định (tầng 1, "luôn có" — chốt với Âu Dương 27/8). Đặt cứng ở đây
+// thay vì để Gemini tự viết mỗi lần — tránh lệch chữ, và agent Viết nội dung không
+// cần sửa gì để dùng đúng CTA. cardNote vẫn ghi đè được nếu sau này cần câu khác
+// (VD "mời theo dõi phần tiếp theo" cho clip giữa chuỗi nhiều phần).
+const CTA_FOLLOW_MAC_DINH = "Follow Cùng con định hướng để xem thêm nhiều thông tin thú vị về thần số học nhé.";
+
 const AN_TOAN_Y = Math.round(1920 * CLIP_TRANG2_QUY_CACH.safeZoneTyLe);
 const CAO_VUNG_AN_TOAN = 1920 - AN_TOAN_Y * 2;
 const LE_TRAI = 80;
@@ -414,12 +420,12 @@ export async function dungClip({
     }
 
     // ---- TRANG 3 — CTA (T2 → hết), căn giữa khung hình ----
-    // cardNote ĐÃ ĐỔI Ý NGHĨA: giờ là câu CTA (Follow/hẹn admin/theo dõi phần tiếp
-    // theo), không còn là "ghi chú cuối" tự do kiểu cũ. noi-dung.mjs cần viết đúng
-    // theo bảng CTA_CLIP_THEO_TRUONG_HOP — việc này CHƯA làm, chỉ mới sửa phần dựng
-    // hình ở đây, xem cảnh báo cuối phiên.
+    // Mặc định luôn dùng câu Follow cố định (CTA_FOLLOW_MAC_DINH, chốt 27/8) —
+    // không cần noi-dung.mjs viết gì thêm. cardNote ("[GHI CHÚ CUỐI]" trên Notion)
+    // giờ là chỗ GHI ĐÈ CTA cho trường hợp khác (VD clip giữa chuỗi nhiều phần thì
+    // ghi "mời theo dõi phần tiếp theo" vào đó) — để trống thì tự dùng câu Follow.
     {
-      const ctaRaw = (cardNote || "Theo dõi trang để xem phần tiếp theo").trim();
+      const ctaRaw = (cardNote || CTA_FOLLOW_MAC_DINH).trim();
       const dongCta = ngatDong(ctaRaw, Math.max(8, Math.floor(RONG_CHU / (46 * 0.62)))).slice(0, 3);
       const coDong = dongCta.map((_, i) => (i === 0 ? 52 : 42));
       const caoKhoi = coDong.reduce((s, cv) => s + Math.round(cv * 1.3), 0);
