@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { mkdtemp, writeFile, readFile, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { optionalEnv, CLIP_GIAY_MIN, CLIP_GIAY_MAX } from "./cau-hinh.mjs";
+import { optionalEnv, SO_SLIDE_CLIP, GIAY_MOI_SLIDE_CLIP, CLIP_TRANG2_QUY_CACH } from "./cau-hinh.mjs";
 import { ghiCanhBao } from "./canh-bao.mjs";
 
 const chay = promisify(execFile);
@@ -266,65 +266,48 @@ async function chonNhac(nhom, thoiLuongCan) {
   return { duongDan, batDau: Math.round(batDau * 10) / 10 };
 }
 
-// ==================== DỰNG CLIP ====================
-const MAU = {
-  pastelNen: "0xF5E9DC", pastelThe: "0xF7D9C4", pastelTieuDe: "0x7A2E2E", pastelChiTiet: "0x3A2A22",
-  burgundyNen: "0x7A2E2E", burgundyThe: "0x8C3A3A", burgundyTieuDe: "0xF7D9C4", burgundyChiTiet: "0xF3E4DA",
-};
+// ==================== DỰNG CLIP — mô hình 3 trang, chốt 27/8/2026 ====================
+// Trang 1 Hook (0 → T1) · Trang 2 Nội dung (T1 → T2, tối đa 10-14 dòng, safe zone
+// 15-20%, không hook) · Trang 3 CTA (T2 → hết, đọc từ [GHI CHÚ CUỐI] — câu CTA do
+// agent Nội dung viết theo bảng đã chốt: Follow / "liên hệ Admin đặt lịch luận bài"
+// / "theo dõi phần tiếp theo". KHÔNG BAO GIỜ mời test/mua ở Clip — đó là việc của
+// Bài viết. Nếu [GHI CHÚ CUỐI] rỗng thì dùng câu Follow mặc định).
+//
+// Không còn khối nền đặc sau chữ — chữ nằm thẳng trên nền (ảnh tĩnh HOẶC video động
+// từ Canva, tự nhận theo đuôi file), có viền đen mỏng để luôn đọc được bất kể nền
+// sáng/tối, không cần tính độ tương phản động. Chữ hiện dần theo từng dòng/từng ý,
+// không còn hiện tĩnh ngay từ khung đầu. Không còn giọng đọc (AN_GIONG_DOC_CLIP đã
+// chốt bỏ hẳn) — chỉ còn nhạc nền.
+const MAU_TRANG = "0xFFFFFF";
+const mauNhan = (nhanManh) => (nhanManh ? "0xFF6B57" : "0xF2C14E"); // đỏ cam khi nhấn mạnh, vàng gold mặc định
 
-// Clip 15–20 giây (bản cũ là 6–10s — 7 giây không đủ đọc hết 3 ý, và watch-time
-// quá ngắn thì Reels phân phối kém).
-export function uocThoiLuong({ cardTitle, cardItems, cardNote }) {
-  const soKyTu =
-    (cardTitle || "").length +
-    (cardItems || []).reduce((s, i) => s + (i.heading || "").length + (i.detail || "").length, 0) +
-    (cardNote || "").length;
-  const giay = soKyTu / 11 + 5;
-  return Math.max(CLIP_GIAY_MIN, Math.min(CLIP_GIAY_MAX, Math.round(giay)));
+const AN_TOAN_Y = Math.round(1920 * CLIP_TRANG2_QUY_CACH.safeZoneTyLe);
+const CAO_VUNG_AN_TOAN = 1920 - AN_TOAN_Y * 2;
+const LE_TRAI = 80;
+const RONG_CHU = 1080 - LE_TRAI * 2;
+// Sàn cỡ chữ — cố tình đặt cao hơn hẳn mức "24-28pt" trong quy cách, để chắc chắn
+// đạt yêu cầu dù đọc "pt" theo nghĩa nào (px canvas hay pt in ấn quy đổi ~96dpi).
+const CV_CHITIET_SAN = 38, CV_TIEUDE_SAN = 46;
+
+const DUOI_VIDEO_NEN = new Set([".mp4", ".mov", ".webm", ".m4v"]);
+const laNenVideo = (p) => DUOI_VIDEO_NEN.has(path.extname(p).toLowerCase());
+
+// Không còn phụ thuộc độ dài nội dung — luôn đúng 3 trang × GIAY_MOI_SLIDE_CLIP giây
+// (đã chốt 27/8, "chấp nhận đánh cược" watch-time, xem báo cáo tuần để theo dõi rủi
+// ro này). Nội dung dài hơn chỗ chứa thì bị CẮT BỚT trong dungClip, không kéo dài clip.
+export function uocThoiLuong() {
+  return SO_SLIDE_CLIP * GIAY_MOI_SLIDE_CLIP;
 }
 
 export async function dungClip({
-  anhNenPath, cardTitle, cardItems, cardNote, nhanManh,
-  giongDocWav, thoiLuongGiay, nhomNhac = "chung", outputPath,
+  anhNenPath, cardTitle, cardItems, cardNote, nhanManh, nhomNhac = "chung", outputPath,
 }) {
   const dir = await mkdtemp(path.join(tmpdir(), "tiara-clip-"));
   try {
-    const mau = nhanManh
-      ? { nen: MAU.burgundyNen, the: MAU.burgundyThe, tieuDe: MAU.burgundyTieuDe, chiTiet: MAU.burgundyChiTiet }
-      : { nen: MAU.pastelNen, the: MAU.pastelThe, tieuDe: MAU.pastelTieuDe, chiTiet: MAU.pastelChiTiet };
-
-    const THE_W = 960, PAD_X = 100, GAP_MUC = 30, PAD_TREN = 70, PAD_DUOI = 70, GAP_TD = 46, GIAN = 1.3;
-    const rongND = THE_W - PAD_X * 2;
-    const HE_DAM = 0.62, HE_THUONG = 0.53;
-    const CAO_TOI_DA = 1920 - 160;
-
-    const mucGiu = (cardItems || []).slice(0, 3);
-    const biCat = (cardItems || []).length > 3;
-
-    let scale = 1, cvTieuDe, cvHeading, cvChiTiet, cvNote;
-    let dongTieuDe, khoiMuc, dongNote, caoTieuDe, caoMuc, caoNote, caoThe;
-    for (;;) {
-      cvTieuDe = Math.round(50 * scale); cvHeading = Math.round(38 * scale);
-      cvChiTiet = Math.round(31 * scale); cvNote = Math.round(29 * scale);
-      dongTieuDe = ngatDong(cardTitle, Math.max(6, Math.floor(rongND / (cvTieuDe * HE_DAM))));
-      khoiMuc = mucGiu.map((m) => ({
-        heading: ngatDong(`✓ ${m.heading}`, Math.max(6, Math.floor(rongND / (cvHeading * HE_DAM)))),
-        chiTiet: m.detail ? ngatDong(m.detail, Math.max(6, Math.floor(rongND / (cvChiTiet * HE_THUONG)))) : [],
-      }));
-      dongNote = !biCat && cardNote ? ngatDong(cardNote, Math.max(6, Math.floor((rongND - 60) / (cvNote * HE_THUONG)))) : [];
-      caoTieuDe = dongTieuDe.length * cvTieuDe * GIAN;
-      caoMuc = khoiMuc.reduce((s, b) => s + b.heading.length * cvHeading * GIAN + 8 + b.chiTiet.length * cvChiTiet * GIAN + GAP_MUC, 0);
-      caoNote = dongNote.length ? dongNote.length * cvNote * GIAN + 50 : 0;
-      caoThe = Math.round(PAD_TREN + caoTieuDe + GAP_TD + caoMuc + caoNote + PAD_DUOI);
-      if (caoThe <= CAO_TOI_DA || scale <= 0.6) break;
-      scale = Math.round((scale - 0.1) * 10) / 10;
-    }
-
-    const theX = Math.round((1080 - THE_W) / 2);
-    const theY = Math.max(40, Math.round((1920 - caoThe) / 2));
-    const GIAY_SLIDE2 = biCat ? Math.min(4, Math.max(2.5, thoiLuongGiay * 0.2)) : 0;
-    const ketSlide1 = thoiLuongGiay - GIAY_SLIDE2;
-    const s1 = biCat ? `:enable='between(t,0,${ketSlide1.toFixed(2)})'` : "";
+    const nhan = mauNhan(nhanManh);
+    const T1 = GIAY_MOI_SLIDE_CLIP;
+    const T2 = GIAY_MOI_SLIDE_CLIP * 2;
+    const TONG_GIAY = GIAY_MOI_SLIDE_CLIP * SO_SLIDE_CLIP;
 
     let idx = 0;
     const fileChu = async (nd) => {
@@ -333,129 +316,160 @@ export async function dungClip({
       return p;
     };
 
-    const fps = 25, tongKhung = Math.max(1, Math.round(thoiLuongGiay * fps));
+    // ---- TRANG 2: co cỡ chữ trước, hết cỡ mà vẫn dư dòng thì cắt bớt ý cuối ----
+    // (10-14 dòng TÍNH CẢ khoảng ngắt đoạn giữa các ý — quy cách đã chốt 27/8).
+    let cvTieuDe = 44, cvChiTiet = 34;
+    let mucDung = (cardItems || []).slice();
+    let khoiMuc = [], tongDong = 0, biCat = false;
+    for (;;) {
+      khoiMuc = mucDung.map((m) => ({
+        heading: ngatDong(m.heading, Math.max(6, Math.floor(RONG_CHU / (cvTieuDe * 0.62)))),
+        chiTiet: m.detail ? ngatDong(m.detail, Math.max(6, Math.floor(RONG_CHU / (cvChiTiet * 0.53)))) : [],
+      }));
+      tongDong = khoiMuc.reduce((s, b) => s + b.heading.length + b.chiTiet.length + 1, 0); // +1 = dòng ngắt đoạn
+      if (tongDong <= CLIP_TRANG2_QUY_CACH.soDongToiDa || mucDung.length === 0) break;
+      if (cvChiTiet > CV_CHITIET_SAN || cvTieuDe > CV_TIEUDE_SAN) {
+        cvTieuDe = Math.max(CV_TIEUDE_SAN, cvTieuDe - 2);
+        cvChiTiet = Math.max(CV_CHITIET_SAN, cvChiTiet - 2);
+        continue;
+      }
+      if (mucDung.length <= 1) break; // còn đúng 1 ý mà vẫn dư dòng thì chịu, không cắt về 0
+      mucDung = mucDung.slice(0, -1);
+      biCat = true;
+    }
+    const soMucBoBot = Math.max(0, (cardItems || []).length - mucDung.length);
+
+    // ---- Nền: ảnh tĩnh (Ken Burns cũ) hoặc video động Canva (lặp cho đủ giây) ----
+    const nenLaVideo = laNenVideo(anhNenPath);
+    const fps = 25, tongKhung = Math.max(1, Math.round(TONG_GIAY * fps));
+
+    let coLogo = true;
+    try { await readFile(LOGO_SANG); } catch { coLogo = false; }
+
+    const inputs = nenLaVideo
+      ? ["-stream_loop", "-1", "-i", anhNenPath]
+      : ["-loop", "1", "-i", anhNenPath];
+    let idxLogo = null;
+    if (coLogo) { inputs.push("-i", LOGO_SANG); idxLogo = 1; }
+
     const loc = [];
     loc.push(
-      `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=6,eq=brightness=-0.06,` +
-      `zoompan=z='min(zoom+0.0004,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${tongKhung}:s=1080x1920:fps=${fps}[bg]`
+      nenLaVideo
+        ? `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1[bg]`
+        : `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,gblur=sigma=6,eq=brightness=-0.06,` +
+          `zoompan=z='min(zoom+0.0004,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${tongKhung}:s=1080x1920:fps=${fps}[bg]`
     );
     let last = "bg";
-    loc.push(`[${last}]drawbox=x=${theX}:y=${theY}:w=${THE_W}:h=${caoThe}:color=${mau.the}@0.97:t=fill${s1}[panel]`);
-    last = "panel";
 
-    let y = theY + PAD_TREN;
-    const fTitle = await fileChu(dongTieuDe.join("\n"));
-    loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${fTitle}:fontcolor=${mau.tieuDe}:fontsize=${cvTieuDe}:line_spacing=12:x=${theX + PAD_X}:y=${y}${s1}[t0]`);
-    last = "t0"; y += caoTieuDe + GAP_TD;
-
-    for (let i = 0; i < khoiMuc.length; i++) {
-      const b = khoiMuc[i];
-      const fh = await fileChu(b.heading.join("\n"));
-      loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${fh}:fontcolor=${mau.tieuDe}:fontsize=${cvHeading}:line_spacing=8:x=${theX + PAD_X}:y=${y}${s1}[h${i}]`);
-      last = `h${i}`; y += b.heading.length * cvHeading * GIAN + 8;
-      if (b.chiTiet.length) {
-        const fd = await fileChu(b.chiTiet.join("\n"));
-        loc.push(`[${last}]drawtext=fontfile=${FONT_THUONG}:textfile=${fd}:fontcolor=${mau.chiTiet}:fontsize=${cvChiTiet}:line_spacing=8:x=${theX + PAD_X}:y=${y}${s1}[d${i}]`);
-        last = `d${i}`; y += b.chiTiet.length * cvChiTiet * GIAN;
+    // ---- TRANG 1 — HOOK (0 → T1) ----
+    // Công thức nội dung (agent Nội dung viết): [Số đếm cụ thể] + [chủ đề] của
+    // [nhóm quen thuộc] — VD "9 TẬT XẤU của các con số thần số học". Có số ở đầu
+    // thì tách số ra to riêng kiểu mockup; không có số thì tô màu nhấn dòng đầu.
+    const soDau = String(cardTitle || "").match(/^(\d+)\s+(.*)$/);
+    if (soDau) {
+      const [, so, conLai] = soDau;
+      const dongConLai = ngatDong(conLai, Math.max(6, Math.floor((RONG_CHU - 260) / (58 * 0.62))));
+      const fSo = await fileChu(so);
+      loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${fSo}:fontcolor=${nhan}:fontsize=170:borderw=6:bordercolor=black@0.6:x=${LE_TRAI}:y=1120:enable='between(t,0,${T1})':alpha='if(lt(t,0.3),0,1)'[hk0]`);
+      last = "hk0";
+      let y = 1180;
+      for (let i = 0; i < dongConLai.length; i++) {
+        const f = await fileChu(dongConLai[i]);
+        loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${f}:fontcolor=${MAU_TRANG}:fontsize=58:borderw=5:bordercolor=black@0.6:x=280:y=${y}:enable='between(t,0,${T1})':alpha='if(lt(t,${(0.5 + i * 0.35).toFixed(2)}),0,1)'[hk${i + 1}]`);
+        last = `hk${i + 1}`; y += 76;
       }
-      y += GAP_MUC;
+    } else if (cardTitle) {
+      const dong = ngatDong(cardTitle, Math.max(6, Math.floor(RONG_CHU / (60 * 0.62)))).slice(0, 4);
+      const caoKhoi = dong.length * 76;
+      let y = Math.max(AN_TOAN_Y, Math.round(AN_TOAN_Y + (CAO_VUNG_AN_TOAN - caoKhoi) / 2));
+      for (let i = 0; i < dong.length; i++) {
+        const f = await fileChu(dong[i]);
+        const mau = i === 0 ? nhan : MAU_TRANG;
+        loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${f}:fontcolor=${mau}:fontsize=60:borderw=5:bordercolor=black@0.6:x=${LE_TRAI}:y=${y}:enable='between(t,0,${T1})':alpha='if(lt(t,${(0.3 + i * 0.35).toFixed(2)}),0,1)'[hk${i}]`);
+        last = `hk${i}`; y += 76;
+      }
     }
 
-    if (dongNote.length) {
-      const fn = await fileChu(dongNote.join("\n"));
-      loc.push(`[${last}]drawbox=x=${theX + 40}:y=${y}:w=${THE_W - 80}:h=${caoNote - 10}:color=${mau.tieuDe}@0.10:t=fill${s1}[nbox]`);
-      loc.push(`[nbox]drawtext=fontfile=${FONT_DAM}:textfile=${fn}:fontcolor=${mau.tieuDe}:fontsize=${cvNote}:line_spacing=6:x=${theX + 70}:y=${y + 25}${s1}[vout]`);
-      last = "vout";
-    } else {
-      loc.push(`[${last}]null[vout]`); last = "vout";
+    // ---- TRANG 2 — NỘI DUNG (T1 → T2), căn giữa vùng an toàn, KHÔNG hook ----
+    {
+      const caoDong = (b) => b.heading.length * cvTieuDe * 1.28 + b.chiTiet.length * cvChiTiet * 1.28 + 26;
+      const caoKhoi = khoiMuc.reduce((s, b) => s + caoDong(b), 0);
+      let y = Math.max(AN_TOAN_Y, Math.round(AN_TOAN_Y + (CAO_VUNG_AN_TOAN - caoKhoi) / 2));
+      let doTre = 0.3;
+      for (let i = 0; i < khoiMuc.length; i++) {
+        const b = khoiMuc[i];
+        if (b.heading.length) {
+          const fh = await fileChu(b.heading.join("\n"));
+          loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${fh}:fontcolor=${MAU_TRANG}:fontsize=${cvTieuDe}:line_spacing=8:x=${LE_TRAI}:y=${y}:enable='between(t,${T1},${T2})':alpha='if(lt(t,${(T1 + doTre).toFixed(2)}),0,1)'[nd${i}h]`);
+          last = `nd${i}h`; y += b.heading.length * cvTieuDe * 1.28;
+        }
+        if (b.chiTiet.length) {
+          const fd = await fileChu(b.chiTiet.join("\n"));
+          loc.push(`[${last}]drawtext=fontfile=${FONT_THUONG}:textfile=${fd}:fontcolor=${MAU_TRANG}:fontsize=${cvChiTiet}:line_spacing=6:x=${LE_TRAI}:y=${y}:enable='between(t,${T1},${T2})':alpha='if(lt(t,${(T1 + doTre + 0.15).toFixed(2)}),0,1)'[nd${i}d]`);
+          last = `nd${i}d`; y += b.chiTiet.length * cvChiTiet * 1.28;
+        }
+        y += 26;
+        doTre += 0.7;
+      }
     }
 
-    if (biCat) {
-      // KHÔNG dùng emoji trong drawtext — font Noto không có glyph emoji màu,
-      // ffmpeg vẽ ra ô vuông trống.
-      const tdDong = ngatDong("CÒN TIẾP TRONG CAPTION", Math.max(6, Math.floor(rongND / (cvHeading * HE_DAM))));
-      const noiDung = ngatDong("Đọc trọn vẹn nội dung ở phần chú thích ngay bên dưới bài viết này nhé", Math.max(6, Math.floor(rongND / (cvChiTiet * HE_THUONG))));
-      const caoTD = tdDong.length * cvHeading * GIAN, caoND = noiDung.length * cvChiTiet * GIAN;
-      const PAD = 70, GAP = 30;
-      const caoThe2 = Math.round(PAD * 2 + caoTD + GAP + caoND);
-      const y2 = Math.max(40, Math.round((1920 - caoThe2) / 2));
-      const s2 = `:enable='between(t,${ketSlide1.toFixed(2)},${thoiLuongGiay.toFixed(2)})'`;
-      loc.push(`[${last}]drawbox=x=${theX}:y=${y2}:w=${THE_W}:h=${caoThe2}:color=${mau.the}@0.97:t=fill${s2}[cp]`);
-      const f1 = await fileChu(tdDong.join("\n"));
-      loc.push(`[cp]drawtext=fontfile=${FONT_DAM}:textfile=${f1}:fontcolor=${mau.tieuDe}:fontsize=${cvHeading}:line_spacing=10:x=${theX + PAD_X}:y=${y2 + PAD}${s2}[ct0]`);
-      const f2 = await fileChu(noiDung.join("\n"));
-      loc.push(`[ct0]drawtext=fontfile=${FONT_THUONG}:textfile=${f2}:fontcolor=${mau.chiTiet}:fontsize=${cvChiTiet}:line_spacing=8:x=${theX + PAD_X}:y=${y2 + PAD + caoTD + GAP}${s2}[vout2]`);
-      last = "vout2";
+    // ---- TRANG 3 — CTA (T2 → hết), căn giữa khung hình ----
+    // cardNote ĐÃ ĐỔI Ý NGHĨA: giờ là câu CTA (Follow/hẹn admin/theo dõi phần tiếp
+    // theo), không còn là "ghi chú cuối" tự do kiểu cũ. noi-dung.mjs cần viết đúng
+    // theo bảng CTA_CLIP_THEO_TRUONG_HOP — việc này CHƯA làm, chỉ mới sửa phần dựng
+    // hình ở đây, xem cảnh báo cuối phiên.
+    {
+      const ctaRaw = (cardNote || "Theo dõi trang để xem phần tiếp theo").trim();
+      const dongCta = ngatDong(ctaRaw, Math.max(8, Math.floor(RONG_CHU / (46 * 0.62)))).slice(0, 3);
+      const coDong = dongCta.map((_, i) => (i === 0 ? 52 : 42));
+      const caoKhoi = coDong.reduce((s, cv) => s + Math.round(cv * 1.3), 0);
+      let y = Math.max(AN_TOAN_Y, Math.round(960 - caoKhoi / 2));
+      for (let i = 0; i < dongCta.length; i++) {
+        const f = await fileChu(dongCta[i]);
+        const mau = i === 0 ? nhan : MAU_TRANG;
+        const cv = coDong[i];
+        loc.push(`[${last}]drawtext=fontfile=${FONT_DAM}:textfile=${f}:fontcolor=${mau}:fontsize=${cv}:borderw=5:bordercolor=black@0.6:x=(w-text_w)/2:y=${y}:enable='between(t,${T2},${TONG_GIAY})':alpha='if(lt(t,${(T2 + 0.3 + i * 0.3).toFixed(2)}),0,1)'[cta${i}]`);
+        last = `cta${i}`; y += Math.round(cv * 1.3);
+      }
     }
 
-    // ---- ÂM THANH ----
-    const inputs = ["-loop", "1", "-i", anhNenPath];
+    // ---- Watermark nhỏ ở góc — xuyên suốt cả 3 trang ----
+    if (idxLogo !== null) {
+      const wmW = Math.round(1080 * 0.16);
+      loc.push(`[${idxLogo}:v]scale=${wmW}:-1,format=rgba,colorchannelmixer=aa=0.9[wm]`);
+      loc.push(`[${last}][wm]overlay=48:56[final]`);
+      last = "final";
+    }
+
+    // ---- ÂM THANH — chỉ nhạc nền, không còn giọng đọc (AN_GIONG_DOC_CLIP) ----
+    const idxTiepTheo = idxLogo !== null ? 2 : 1;
     const phanAm = [];
-    let idxAm = 1, nhanNhac = null, nhanGiong = null;
-
-    const nhac = await chonNhac(nhomNhac, thoiLuongGiay);
+    let mapAm;
+    const nhac = await chonNhac(nhomNhac, TONG_GIAY);
     if (nhac) {
       inputs.push("-i", nhac.duongDan);
-      // Chuẩn độ lớn khác nhau tuỳ có giọng đọc hay không:
-      //  - Không giọng đọc: nhạc LÀ âm thanh chính, phải ngang mức video khác
-      //    trên feed (~-16 LUFS). Bản đầu để -23 rồi nhân 0.5 → ra -31 dB, nghe
-      //    nhỏ hẳn so với clip xung quanh.
-      //  - Có giọng đọc: nhạc lùi hẳn xuống làm nền, nhường chỗ cho tiếng nói.
-      const chuan = giongDocWav ? -30 : -16;
-      const vol = giongDocWav ? 0.6 : 1.0;
-      // atrim từ điểm ngẫu nhiên · asetpts đưa mốc thời gian về 0 · loudnorm chuẩn
-      // hoá độ lớn · fade-in 0.4s tránh tiếng "cụp" khi cắt vào giữa dạng sóng.
       phanAm.push(
-        `[${idxAm}:a]atrim=start=${nhac.batDau}:end=${(nhac.batDau + thoiLuongGiay).toFixed(2)},asetpts=PTS-STARTPTS,` +
-        `apad=whole_dur=${thoiLuongGiay.toFixed(2)},loudnorm=I=${chuan}:TP=-2:LRA=7,volume=${vol},` +
-        `afade=t=in:st=0:d=0.4,afade=t=out:st=${Math.max(0, thoiLuongGiay - 1.5).toFixed(2)}:d=1.5[music]`
+        `[${idxTiepTheo}:a]atrim=start=${nhac.batDau}:end=${(nhac.batDau + TONG_GIAY).toFixed(2)},asetpts=PTS-STARTPTS,` +
+        `apad=whole_dur=${TONG_GIAY.toFixed(2)},loudnorm=I=-16:TP=-2:LRA=7,volume=1.0,` +
+        `afade=t=in:st=0:d=0.4,afade=t=out:st=${Math.max(0, TONG_GIAY - 1.5).toFixed(2)}:d=1.5[music]`
       );
-      nhanNhac = "music"; idxAm++;
-    }
-
-    if (giongDocWav) {
-      const p = path.join(dir, "voice.wav");
-      await writeFile(p, giongDocWav);
-      inputs.push("-i", p);
-      phanAm.push(
-        `[${idxAm}:a]atrim=0:${thoiLuongGiay.toFixed(2)},apad=whole_dur=${thoiLuongGiay.toFixed(2)},` +
-        `loudnorm=I=-15:TP=-1.5:LRA=7,volume=1.0,afade=t=out:st=${Math.max(0, thoiLuongGiay - 0.4).toFixed(2)}:d=0.4[voice]`
-      );
-      nhanGiong = "voice"; idxAm++;
-    }
-
-    let mapAm;
-    if (nhanNhac && nhanGiong) {
-      phanAm.push(`[${nhanNhac}][${nhanGiong}]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
-      mapAm = "[aout]";
-    } else if (nhanNhac) mapAm = "[music]";
-    else if (nhanGiong) mapAm = "[voice]";
-    else {
-      inputs.push("-f", "lavfi", "-t", thoiLuongGiay.toFixed(2), "-i", "anullsrc=r=48000:cl=stereo");
-      mapAm = `${idxAm}:a`; idxAm++;
+      mapAm = "[music]";
+    } else {
+      inputs.push("-f", "lavfi", "-t", TONG_GIAY.toFixed(2), "-i", "anullsrc=r=48000:cl=stereo");
+      mapAm = `${idxTiepTheo}:a`;
       ghiCanhBao({ muc: "nhe", nguon: "Clip", viec: "Không có nhạc nền", chiTiet: "assets/music/ trống — clip sẽ câm." });
     }
-
-    // ---- Watermark nhỏ ở góc, không phải khối to giữa màn hình như bản cũ ----
-    try {
-      await readFile(LOGO_SANG);
-      const wmW = Math.round(1080 * 0.18);
-      inputs.push("-i", LOGO_SANG);
-      loc.push(`[${idxAm}:v]scale=${wmW}:-1,format=rgba,colorchannelmixer=aa=0.55[wm]`);
-      loc.push(`[${last}][wm]overlay=48:56[final]`);
-      last = "final"; idxAm++;
-    } catch { /* thiếu file logo thì bỏ qua, không làm hỏng clip */ }
 
     await chay("ffmpeg", [
       "-y", ...inputs,
       "-filter_complex", [...loc, ...phanAm].join(";"),
       "-map", `[${last}]`, "-map", mapAm,
-      "-t", thoiLuongGiay.toFixed(2),
+      "-t", TONG_GIAY.toFixed(2),
       "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
       "-r", String(fps), "-c:a", "aac", "-b:a", "128k", "-shortest", outputPath,
     ], { maxBuffer: 200 * 1024 * 1024 });
 
-    return { buffer: await readFile(outputPath), biCat, soMucBoBot: Math.max(0, (cardItems || []).length - 3) };
+    return { buffer: await readFile(outputPath), biCat, soMucBoBot };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

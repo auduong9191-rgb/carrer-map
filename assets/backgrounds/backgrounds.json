@@ -13,13 +13,11 @@
   },
 
   "clip": {
-    "_moTa": "Ảnh nền phía sau thẻ chữ Clip. Sẽ bị làm mờ (gblur) và thẻ chữ phủ gần hết, nên độ nét không quan trọng.",
+    "_moTa": "Nền phía sau chữ Clip — chỉ dùng VIDEO ĐỘNG từ Canva (đuôi .mp4, giữ nguyên, không làm mờ). Chốt 27/8/2026: bỏ hẳn 14 ảnh tĩnh cũ (file jpg vẫn còn trong thư mục, chỉ không đưa vào đây nữa — muốn dùng lại thì thêm tên vào mảng này). Thêm video mới chỉ cần bỏ file .mp4 dọc 1080x1920 vào thư mục rồi thêm tên vào mảng dưới đây, không cần sửa code.",
     "thuMuc": "assets/backgrounds/clip",
     "kichThuoc": "1080x1920",
     "anh": [
-      "clip-01.jpg", "clip-02.jpg", "clip-03.jpg", "clip-04.jpg", "clip-05.jpg",
-      "clip-06.jpg", "clip-07.jpg", "clip-08.jpg", "clip-09.jpg", "clip-10.jpg",
-      "clip-11.jpg", "clip-12.jpg", "clip-13.jpg", "clip-14.jpg"
+      "clip-video-01.mp4", "clip-video-02.mp4", "clip-video-03.mp4"
     ]
   },
 

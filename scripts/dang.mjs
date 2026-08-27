@@ -11,7 +11,6 @@
 // LỖI A-5 ĐÃ SỬA: bỏ hẳn fallback "prompt ảnh rỗng thì lấy caption làm prompt".
 // Không dựng được ảnh thì BỎ SLOT và báo, không bao giờ đăng ảnh sai.
 // ============================================================================
-import { writeFile } from "node:fs/promises";
 import {
   DS, C, CL, TT, KHUNG_GIO, LINK_QUIZ, LINK_CHUYEN_TIEP,
   nowVietnam, isoDateVietnam, optionalEnv, DRY_RUN,
@@ -21,9 +20,8 @@ import {
   layTitle, layText, laySelect, layDate, layNumber, tachIds,
 } from "./lib/notion.mjs";
 import { dangAnh, dangReels, dangBinhLuan } from "./lib/facebook.mjs";
-import { taoGiongDoc } from "./lib/gemini.mjs";
 import {
-  dungAnhBaiViet, chuanHoaAnhBao, dungClip, docTheChu, uocThoiLuong, chonAnhNen,
+  dungAnhBaiViet, chuanHoaAnhBao, dungClip, docTheChu, chonAnhNen,
   laUrlBaiBao, timAnhTrongBai, taiVaLocAnh,
 } from "./lib/media.mjs";
 import { kiemAnhBaoCoDung } from "./lib/gemini.mjs";
@@ -209,6 +207,9 @@ async function thuLayAnhBao(bai) {
 }
 
 // ==================== CLIP ====================
+// Mô hình 3 trang cố định (chốt 27/8/2026) — không còn giọng đọc, không còn ước
+// lượng thời lượng theo độ dài nội dung. Xem lib/media.mjs (dungClip) để biết chi
+// tiết 3 trang.
 async function dangClipBai(bai) {
   const spec = docTheChu(bai.theChu);
   if (spec.thieuNhan.length) {
@@ -219,23 +220,7 @@ async function dangClipBai(bai) {
   }
 
   const { duongDan: anhNenPath, ten: tenAnhNen } = await chonAnhNen("clip", bai.pageId);
-  console.log(`   -> Nền clip: ${tenAnhNen}, ${spec.cardItems.length} ý${spec.coGiongDoc ? ", có giọng đọc" : ""}`);
-
-  let giongWav = null;
-  let thoiLuong = uocThoiLuong(spec);
-  if (spec.coGiongDoc && spec.kichBanGiongDoc) {
-    try {
-      giongWav = await taoGiongDoc(spec.kichBanGiongDoc);
-      const tmp = "/tmp/_giong.wav";
-      await writeFile(tmp, giongWav);
-      const { thoiLuong: dl } = await import("./lib/media.mjs");
-      const giay = await dl(tmp);
-      thoiLuong = Math.max(thoiLuong, Math.min(20, Math.ceil(giay) + 1));
-    } catch (err) {
-      ghiCanhBao({ muc: "nhe", nguon: "Đăng", viec: "Không tạo được giọng đọc, clip chạy chữ thuần", chiTiet: err.message });
-      giongWav = null;
-    }
-  }
+  console.log(`   -> Nền clip: ${tenAnhNen}, ${spec.cardItems.length} ý`);
 
   const { buffer, biCat, soMucBoBot } = await dungClip({
     anhNenPath,
@@ -243,12 +228,10 @@ async function dangClipBai(bai) {
     cardItems: spec.cardItems,
     cardNote: spec.cardNote,
     nhanManh: spec.nhanManh,
-    giongDocWav: giongWav,
-    thoiLuongGiay: thoiLuong,
     nhomNhac: spec.nhanManh ? "thoi-su" : "chung",
     outputPath: "/tmp/_clip.mp4",
   });
-  if (biCat) console.log(`   -> Thẻ chữ dài, đã cắt ${soMucBoBot} ý, thêm slide mời đọc caption`);
+  if (biCat) console.log(`   -> Nội dung dài, đã cắt ${soMucBoBot} ý để vừa 10-14 dòng trang 2`);
 
   const kq = await dangReels(bai.caption, buffer);
   return { ...kq, tenAnhNen };
