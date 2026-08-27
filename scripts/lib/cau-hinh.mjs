@@ -187,6 +187,12 @@ export const MUC_TIEU_TUAN = {
 // ==================== ĐỢT THÁNG 9/2026 — kế hoạch 30 ngày, chốt 27/8/2026 ====================
 // Xem claude/ke-hoach-30-ngay-tofu-mofu-bofu-thang-9.md trong project để biết đầy đủ lý do.
 //
+// CẬP NHẬT 27/8/2026 (tối): Âu Dương yêu cầu đẩy sớm 1 tuần — không chờ tới 6/9.
+// Toàn bộ 4 đợt dời lên sớm 7 ngày so với bản chốt sáng nay. Lợi ích phụ: Đợt 1 giờ
+// khớp đúng "Mục tiêu tuần" sẽ chốt vào thứ 6 MAI (28/8) — không còn tuần trống
+// 30/8–5/9 nằm ngoài phạm vi kế hoạch như bản cũ. Đợt 4 cũng không còn lấn sang
+// tháng 10 — kết thúc gọn trong tháng 9 (26/9).
+//
 // Khi tuần đang lên kế hoạch (Chủ nhật → Thứ Bảy) rơi đúng vào một đợt dưới đây,
 // ke-hoach.mjs lấy THẲNG bảng "baiViet" của đợt đó để phân bổ 21 Bài viết/tuần,
 // KHÔNG suy ra từ MUC_TIEU_TUAN nữa — vì đợt 1 và 2 cùng chọn "Tăng tiếp cận" nhưng
@@ -194,33 +200,33 @@ export const MUC_TIEU_TUAN = {
 // mà cơ chế MUC_TIEU_TUAN (delta cố định theo 1 trong 4 lựa chọn) không diễn tả được.
 // Mỗi bảng baiViet CỘNG LẠI ĐÚNG 21 — nếu sửa số thì phải giữ tổng này.
 //
-// Hết đợt 4 (qua 3/10/2026) thì bảng này không còn khớp tuần nào — hệ thống tự rơi
+// Hết đợt 4 (qua 26/9/2026) thì bảng này không còn khớp tuần nào — hệ thống tự rơi
 // về tính theo MUC_TIEU_TUAN như cũ (xem tinhTyTrongBaiViet trong ke-hoach.mjs),
 // không cần xoá tay ở đây.
 export const DOT_THANG_9 = [
   {
-    dot: 1, tuBatDau: "2026-09-06", denHet: "2026-09-12", mucTieuTuanDuKien: "Tăng tiếp cận",
+    dot: 1, tuBatDau: "2026-08-30", denHet: "2026-09-05", mucTieuTuanDuKien: "Tăng tiếp cận",
     baiViet: {
       "Nhận diện bản thân": 9, "Đào tạo thị trường": 3, "Thực trạng & phân tích": 3,
       "Giải mã bố mẹ": 3, "Bằng chứng & uy tín": 1, "Dẫn tới test": 2, "Mời mua": 0,
     },
   },
   {
-    dot: 2, tuBatDau: "2026-09-13", denHet: "2026-09-19", mucTieuTuanDuKien: "Tăng tiếp cận",
+    dot: 2, tuBatDau: "2026-09-06", denHet: "2026-09-12", mucTieuTuanDuKien: "Tăng tiếp cận",
     baiViet: {
       "Nhận diện bản thân": 6, "Đào tạo thị trường": 2, "Thực trạng & phân tích": 3,
       "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 2, "Dẫn tới test": 4, "Mời mua": 0,
     },
   },
   {
-    dot: 3, tuBatDau: "2026-09-20", denHet: "2026-09-26", mucTieuTuanDuKien: "Tăng làm test",
+    dot: 3, tuBatDau: "2026-09-13", denHet: "2026-09-19", mucTieuTuanDuKien: "Tăng làm test",
     baiViet: {
       "Nhận diện bản thân": 4, "Đào tạo thị trường": 2, "Thực trạng & phân tích": 2,
       "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 3, "Dẫn tới test": 6, "Mời mua": 0,
     },
   },
   {
-    dot: 4, tuBatDau: "2026-09-27", denHet: "2026-10-03", mucTieuTuanDuKien: "Bán hàng",
+    dot: 4, tuBatDau: "2026-09-20", denHet: "2026-09-26", mucTieuTuanDuKien: "Bán hàng",
     baiViet: {
       "Nhận diện bản thân": 3, "Đào tạo thị trường": 1, "Thực trạng & phân tích": 1,
       "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 3, "Dẫn tới test": 6, "Mời mua": 3,
@@ -293,14 +299,14 @@ export const RANH_GIOI_NOI_DUNG_NGUOC = `Chỉ số/con số không bao giờ l�
 3. Luôn có đường mở — chỉ ra chế độ này có thể chuyển về CHUẨN, không đóng khung là số phận cố định.`;
 
 // ==================== CẤU TRÚC CLIP MỚI — Reels 3 trang, 3 giây/trang (chốt 27/8/2026) ====================
-// CẢNH BÁO QUAN TRỌNG: đây là CẤU HÌNH cho mô hình mới, KHÔNG PHẢI xác nhận rằng bộ
-// dựng video đã theo mô hình này. scripts/lib/media.mjs (hàm dungClip) tại thời điểm
-// 27/8/2026 VẪN dựng clip theo mô hình cũ: 1 khung hình liên tục 15–20 giây (xem
-// CLIP_GIAY_MIN/CLIP_GIAY_MAX), không phải 3 trang tách rời 3 giây/trang. Cần một
-// phiên làm việc riêng để viết lại dungClip() theo đúng mô hình dưới đây trước khi
-// video thật chạy đúng 9 giây/3 trang. Cho tới lúc đó, các hằng số này chỉ có tác
-// dụng ở phần NỘI DUNG (hook, khung trang 2, CTA trang 3) — vẫn áp dụng được ngay vì
-// đó là việc của lời viết, không phải việc của ffmpeg.
+// CẬP NHẬT 27/8/2026 (cuối ngày): scripts/lib/media.mjs (hàm dungClip) ĐÃ được viết
+// lại đúng mô hình 3 trang dưới đây (commit "Clip: mô hình 3 trang, nền video Canva,
+// bỏ ảnh tĩnh" + "Clip: cố định câu CTA Follow", đã push GitHub). CLIP_GIAY_MIN/MAX
+// bên dưới giờ là code chết, giữ lại chỉ để không phải sửa chỗ đọc biến ở nơi khác —
+// KHÔNG dùng trong dungClip nữa. Video thật đã chạy đúng 9 giây/3 trang, NHƯNG tính
+// tới thời điểm ghi chú này, chưa có lượt chạy "Hàng ngày — Đăng bài đã duyệt" nào
+// thực thi trên commit này — cần theo dõi khung giờ đăng kế tiếp để xác nhận chạy ổn
+// ngoài thực tế trước khi coi là xong hẳn.
 export const SO_SLIDE_CLIP = 3;
 export const GIAY_MOI_SLIDE_CLIP = 3;
 export const AN_GIONG_DOC_CLIP = true; // bỏ hoàn toàn giọng đọc cho Clip — không còn "voice-over" nào nữa

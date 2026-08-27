@@ -228,7 +228,7 @@ async function docKhoChuDe(homNay) {
       taoLuc: layDate(p[CL.ngay]) || r.created_time?.slice(0, 10) || "",
     };
     if (!f.tieuDe) continue;
-    if (f.trangThai === "Hết hạn") continue;
+    if (f.trangThai === "Hết hạn" || f.trangThai === "Từ chối") continue;
     // Hạn 90 ngày chỉ áp cho chất liệu thời sự. Case study và quan điểm cá nhân
     // của Âu Dương dùng vĩnh viễn.
     if (LOAI_CO_HAN.includes(f.loai) && f.taoLuc && f.taoLuc < hanChot) hetHan.push(f);
