@@ -11,7 +11,7 @@
 // nhẹ thứ tự xoay vòng chất liệu — nên Âu Dương không bao giờ thấy nó ở đâu.
 // ============================================================================
 import {
-  DS, C, CL, KHUNG_GIO, TUYEN, TAM_GOC_NHIN,
+  DS, C, CL, TT, KHUNG_GIO, TUYEN, TAM_GOC_NHIN,
   NGUONG_MAU_TOI_THIEU, KHUNG_DO_NGAY, nowVietnam, isoDateVietnam, congNgay, NOTION_PARENT_PAGE_ID,
 } from "./lib/cau-hinh.mjs";
 import {
@@ -30,8 +30,14 @@ async function main() {
   console.log(`Đo từ ${tuNgay} (khung quyết định ${KHUNG_DO_NGAY} ngày)`);
 
   console.log("1. Lấy bài đã đăng...");
+  // 27/8: bảng đã gộp làm 1 — lọc rõ Trạng thái = "Đã đăng" để không phải đọc lẫn
+  // các dòng đang chờ duyệt/chờ viết của tuần hiện tại (trước đây bảng Lưu trữ chỉ
+  // chứa bài đã đăng nên không cần lọc, giờ phải lọc tay).
   const rows = await docTatCa(DS.luuTru, {
-    filter: { property: C.ngayDang, date: { on_or_after: tuNgay } },
+    filter: { and: [
+      { property: C.ngayDang, date: { on_or_after: tuNgay } },
+      { property: C.trangThai, select: { equals: TT.daDang } },
+    ] },
   });
   const bai = rows.map(docDong).filter((b) => b.fbPostId);
   console.log(`   -> ${bai.length} bài có FB Post ID`);

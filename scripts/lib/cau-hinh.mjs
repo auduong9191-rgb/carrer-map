@@ -25,13 +25,10 @@ export const DRY_RUN = optionalEnv("DRY_RUN", "") === "1";
 // không phải sửa code — nhưng không đặt thì hệ thống vẫn chạy đúng.
 export const DS = {
   khoChuDe:    optionalEnv("NOTION_DS_KHO_CHU_DE",    "3b857548-0c6a-8049-a4ad-000bb01239c3"), // 0 · Kho chủ đề
-  keHoachTuan: optionalEnv("NOTION_DS_KE_HOACH_TUAN", "e6cde1aa-c683-4110-a88a-886b556ae363"), // 1 · Kế hoạch tuần
-  choViet:     optionalEnv("NOTION_DS_CHO_VIET",      "5aa4ad36-31a9-4cf7-a1f5-c54a6cafb9ec"), // 2 · Chờ viết nội dung
-  noiDung:     optionalEnv("NOTION_DS_NOI_DUNG",      "c2c3fd4d-3233-4ea7-b645-28321ba412f3"), // 3 · Nội dung tuần này
-  khoTieuDe:   optionalEnv("NOTION_DS_KHO_TIEU_DE",   "efc2ced8-b90b-4118-9608-1ac3c9564d6c"), // 4 · Kho tiêu đề để dành
-  chiThi:      optionalEnv("NOTION_DS_CHI_THI",       "a2dad390-97d5-4bbd-84b5-f38973e9ea1a"), // 5 · Chỉ thị điều chỉnh
-  goiYSua:     optionalEnv("NOTION_DS_GOI_Y_SUA",     "d81cc78d-01ba-447e-9c47-fd61e9e3189d"), // 6 · Gợi ý sửa
-  luuTru:      optionalEnv("NOTION_DS_LUU_TRU",       "da99a41a-e869-4bdd-b53a-d486bf70c76f"), // 7 · Lưu trữ đã đăng
+  noiDung:     optionalEnv("NOTION_DS_NOI_DUNG",      "c2c3fd4d-3233-4ea7-b645-28321ba412f3"), // Nội dung — bảng DUY NHẤT của cả luồng đăng bài
+  khoTieuDe:   optionalEnv("NOTION_DS_KHO_TIEU_DE",   "efc2ced8-b90b-4118-9608-1ac3c9564d6c"), // Kho tiêu đề để dành
+  chiThi:      optionalEnv("NOTION_DS_CHI_THI",       "a2dad390-97d5-4bbd-84b5-f38973e9ea1a"), // Chỉ thị điều chỉnh
+  goiYSua:     optionalEnv("NOTION_DS_GOI_Y_SUA",     "d81cc78d-01ba-447e-9c47-fd61e9e3189d"), // Gợi ý sửa
   cauHinhTuan: optionalEnv("NOTION_DS_CAU_HINH_TUAN", "2d68bf09-2a11-4955-8f67-8b5b482270a4"),
   // ----- Kho thần số học cho tuyến marketing (nguồn tra cứu, KHÔNG phải nguồn chủ đề) -----
   // 26/8: đổi nguồn chính sang kho MỚI "Career Map for Teen" theo yêu cầu Âu Dương.
@@ -45,6 +42,18 @@ export const DS = {
   tshYNghia:  optionalEnv("NOTION_DS_TSH_Y_NGHIA", "3c357548-0c6a-80b1-84ce-000bc0cae1ab"), // ý nghĩa chung các con số — 13 dòng, đủ 4 trụ + năng lượng +/-/++
   tshNguyenVan: optionalEnv("NOTION_DS_TSH_NGUYEN_VAN", "22a9af42-8a2d-4f4b-a5d4-f0c0739c4c3a"), // 0b · 115 mục nguyên văn (chỉ tra khi cần bài dài)
 };
+
+// 27/8: gộp 4 bảng cũ (Kế hoạch tuần · Chờ viết nội dung · Nội dung tuần này ·
+// Lưu trữ đã đăng) thành DUY NHẤT bảng "Nội dung". Một dòng đi từ đầu tới cuối
+// chỉ bằng đổi cột Trạng thái — không còn di chuyển bảng (chuyenTrang) giữa các
+// giai đoạn nữa. Giữ ba tên cũ làm bí danh trỏ về cùng một bảng, để không phải
+// sửa lại từng chỗ gọi DS.keHoachTuan / DS.choViet / DS.luuTru trong code.
+// Đặt SAU cùng, đè lên mọi giá trị secret cũ (NOTION_DS_KE_HOACH_TUAN,
+// NOTION_DS_CHO_VIET, NOTION_DS_LUU_TRU) nếu chúng còn sót trong GitHub Secrets —
+// những secret đó giờ không còn tác dụng, xoá lúc nào tiện cũng được.
+DS.keHoachTuan = DS.noiDung;
+DS.choViet = DS.noiDung;
+DS.luuTru = DS.noiDung;
 
 export const NOTION_PARENT_PAGE_ID = optionalEnv(
   "NOTION_PARENT_PAGE_ID",

@@ -373,21 +373,21 @@ async function docKhoTieuDe() {
 }
 
 // Không lặp lại tổ hợp (chất liệu × góc nhìn) trong 60 ngày gần nhất.
+// 27/8: bảng đã gộp làm 1 — trước đây phải đọc riêng cả Lưu trữ/Nội dung/Chờ viết
+// vì chúng là 3 bảng khác nhau, giờ chỉ còn một nơi để đọc.
 async function docToHopDaDung(homNay) {
   const tap = new Set();
   const tu = isoDateVietnam(congNgay(homNay, -60));
-  for (const ds of [DS.luuTru, DS.noiDung, DS.choViet].filter(Boolean)) {
-    try {
-      const rows = await docTatCa(ds, {
-        filter: { property: C.ngayDang, date: { on_or_after: tu } },
-      });
-      for (const r of rows) {
-        const gn = laySelect(r.properties[C.gocNhin]);
-        const ids = layText(r.properties[C.chatLieuNguon]).match(/\[ids:([^\]]*)\]/)?.[1] || "";
-        for (const id of ids.split(",").map((s) => s.trim()).filter(Boolean)) tap.add(`${id}|${gn}`);
-      }
-    } catch { /* bảng chưa tồn tại thì bỏ qua */ }
-  }
+  try {
+    const rows = await docTatCa(DS.noiDung, {
+      filter: { property: C.ngayDang, date: { on_or_after: tu } },
+    });
+    for (const r of rows) {
+      const gn = laySelect(r.properties[C.gocNhin]);
+      const ids = layText(r.properties[C.chatLieuNguon]).match(/\[ids:([^\]]*)\]/)?.[1] || "";
+      for (const id of ids.split(",").map((s) => s.trim()).filter(Boolean)) tap.add(`${id}|${gn}`);
+    }
+  } catch { /* bảng chưa tồn tại thì bỏ qua */ }
   return tap;
 }
 

@@ -16,7 +16,7 @@ import {
   nowVietnam, isoDateVietnam, optionalEnv, DRY_RUN,
 } from "./lib/cau-hinh.mjs";
 import {
-  docTatCa, capNhatTrang, chuyenTrang, propText, propSelect, propUrl, propNumber,
+  docTatCa, capNhatTrang, propText, propSelect, propUrl, propNumber,
   layTitle, layText, laySelect, layDate, layNumber, tachIds,
 } from "./lib/notion.mjs";
 import { dangAnh, dangReels, dangBinhLuan } from "./lib/facebook.mjs";
@@ -95,7 +95,12 @@ async function main() {
 
   // ---- SO SÁNH VÀ ĐẶT: chốt quyền đăng trước khi gọi Facebook ----
   await capNhatTrang(bai.pageId, { [C.trangThai]: propSelect(TT.dangDang) });
-  const kiemLai = await docTatCa(DS.noiDung, { filter: { property: C.gioDang, select: { equals: khung } } });
+  const kiemLai = await docTatCa(DS.noiDung, {
+    filter: { and: [
+      { property: C.ngayDang, date: { equals: homNay } },
+      { property: C.gioDang, select: { equals: khung } },
+    ] },
+  });
   const vanConCuaTa = kiemLai.find((r) => r.id === bai.pageId);
   if (vanConCuaTa && laySelect(vanConCuaTa.properties[C.trangThai]) !== TT.dangDang) {
     console.log("Một tiến trình khác đã nhận bài này. Dừng.");
@@ -116,13 +121,14 @@ async function main() {
     }
 
     // ---- Ghi lại kết quả ----
+    // 27/8: bảng đã gộp làm 1 — bài ở lại đúng chỗ, chỉ đổi Trạng thái sang "Đã
+    // đăng". Không còn chuyenTrang sang bảng Lưu trữ riêng nữa.
     await capNhatTrang(bai.pageId, {
       [C.trangThai]: propSelect(TT.daDang),
       [C.linkBai]: propUrl(ketQua.permalink),
       [C.fbPostId]: propText(ketQua.postId),
       ...(ketQua.tenAnhNen ? { [C.anhDaDung]: propText(ketQua.tenAnhNen) } : {}),
     });
-    await chuyenTrang(bai.pageId, DS.luuTru);
 
     // ---- Cộng lượt dùng chất liệu — chỉ tính khi bài LÊN THẬT ----
     // LỖI A-15: bản cũ cộng ngay lúc lên kế hoạch, nên bài không được duyệt vẫn

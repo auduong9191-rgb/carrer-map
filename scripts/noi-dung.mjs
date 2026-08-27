@@ -40,9 +40,14 @@ async function main() {
   const daGom = await donChuDeDaDuyet();
 
   console.log("1. Lấy các dòng đã duyệt chủ đề, đang chờ viết...");
+  // 27/8: bảng đã gộp làm 1 — phải lọc rõ Trạng thái = "Chờ viết", nếu không sẽ
+  // vớt luôn cả những dòng cùng ngày nhưng đang ở trạng thái khác (đã đăng, bị bỏ...).
   let rows = await docTatCa(DS.choViet, {
     filter: {
-      property: C.ngayDang, date: { on_or_before: ngayCanViet[ngayCanViet.length - 1] },
+      and: [
+        { property: C.ngayDang, date: { on_or_before: ngayCanViet[ngayCanViet.length - 1] } },
+        { property: C.trangThai, select: { equals: TT.choViet } },
+      ],
     },
   });
 
@@ -110,7 +115,7 @@ async function main() {
     await kiemRanhGioi(daXong.slice(i, i + 5));
   }
 
-  console.log("4. Chuyển sang bảng Nội dung + gửi lô duyệt...");
+  console.log("4. Đổi trạng thái sang Chờ duyệt nội dung + gửi lô duyệt...");
   const guiDi = [];
   for (const bai of daXong) {
     if (bai.viPham) {
@@ -119,12 +124,12 @@ async function main() {
       await danhDauLoi(bai, `Vi phạm ranh giới cứng: ${bai.viPham}`);
       continue;
     }
+    // 27/8: bảng đã gộp làm 1 — không còn chuyenTrang, chỉ đổi Trạng thái.
     await capNhatTrang(bai.pageId, {
       [C.caption]: propText(bai.caption),
       ...(bai.theChu ? { [C.theChu]: propText(bai.theChu) } : {}),
       [C.trangThai]: propSelect(TT.choDuyetNoiDung),
     });
-    await chuyenTrang(bai.pageId, DS.noiDung);
     guiDi.push(bai);
   }
 
@@ -132,17 +137,16 @@ async function main() {
   console.log(`Hoàn tất. ${guiDi.length}/${baiCanViet.length} bài đã gửi chờ duyệt.`);
 }
 
-// BƯỚC 0 — tự gom chủ đề đã duyệt từ bảng 1 sang bảng 2.
+// BƯỚC 0 — tự chuyển chủ đề đã duyệt sang trạng thái "Chờ viết".
 //
-// Trước đây bước này phải làm tay: duyệt xong trên Notion còn phải tự kéo từng dòng
-// sang bảng "Chờ viết". 35 dòng mỗi tuần, tuần nào cũng làm — đúng loại việc vặt
-// khiến người ta bỏ cuộc sau vài tuần. Giờ Âu Dương chỉ cần đổi cột Trạng thái
-// (Notion cho sửa hàng loạt: bôi đen nhiều dòng rồi đổi một lần), phần chuyển bảng
-// để máy lo.
+// Trước 27/8, đây là bước "chuyển bảng" (Kế hoạch → Chờ viết). Từ khi gộp về 1
+// bảng duy nhất, chỉ còn là đổi cột Trạng thái — không di chuyển dữ liệu đi đâu
+// nữa. Âu Dương vẫn chỉ cần đổi Trạng thái sang "Đã duyệt chủ đề" trên Notion
+// (bôi đen nhiều dòng rồi đổi một lần), phần đổi tiếp sang "Chờ viết" để máy lo.
 //
 // Hỏng ở đây KHÔNG được làm chết cả lượt viết — chỉ cảnh báo rồi đi tiếp.
 async function donChuDeDaDuyet() {
-  console.log("0. Gom chủ đề đã duyệt từ bảng Kế hoạch sang bảng Chờ viết...");
+  console.log("0. Đổi trạng thái các chủ đề đã duyệt sang Chờ viết...");
   try {
     const rows = await docTatCa(DS.keHoachTuan, {
       filter: { property: C.trangThai, select: { equals: TT.daDuyetChuDe } },
@@ -154,7 +158,6 @@ async function donChuDeDaDuyet() {
     let ok = 0;
     for (const r of rows) {
       try {
-        await chuyenTrang(r.id, DS.choViet);
         await capNhatTrang(r.id, { [C.trangThai]: propSelect(TT.choViet) });
         ok++;
       } catch (err) {
