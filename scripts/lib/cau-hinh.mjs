@@ -122,13 +122,21 @@ export const TT = {
 // `khoi` phải khớp đúng tên khối trong scripts/writing-style.md — đừng đổi.
 // Tỷ trọng mặc định cộng lại đúng 35 bài/tuần.
 // Cập nhật 25/8: bỏ hẳn nguoiDoc "mẹ" / "cả hai" — một tệp đọc duy nhất là con, khớp writing-style.md.
+//
+// Cập nhật 27/8/2026 (chốt kế hoạch 30 ngày tháng 9): Clip giờ CHỈ còn ở tuyến 1,
+// cố định 14/tuần — xem CLIP_TUYEN1_MOI_TUAN bên dưới, không đọc field `clip` ở
+// các tuyến khác nữa (giữ = 0 cho rõ, không xoá field để code cũ còn đọc không lỗi).
+// `baiViet` dưới đây là tỷ trọng MẶC ĐỊNH, chỉ dùng khi tuần đang lên kế hoạch KHÔNG
+// rơi vào một trong 4 đợt tháng 9 (xem DOT_THANG_9) — khi rơi vào đợt, ke-hoach.mjs
+// dùng thẳng bảng baiViet của đợt đó, bỏ qua các số dưới đây.
+// Xem claude/ke-hoach-30-ngay-tofu-mofu-bofu-thang-9.md trong project.
 export const TUYEN = [
-  { id: 1, ten: "Nhận diện bản thân", khoi: "MỤC TIÊU 1", nguoiDoc: "con", clip: 12, baiViet: 0 },
-  { id: 2, ten: "Giải mã bố mẹ", khoi: "MỤC TIÊU 2", nguoiDoc: "con", clip: 5, baiViet: 3 },
-  { id: 3, ten: "Dẫn tới test", khoi: "MỤC TIÊU 3", nguoiDoc: "con", clip: 4, baiViet: 1 },
-  { id: 4, ten: "Đào tạo thị trường", khoi: "MỤC TIÊU 4", nguoiDoc: "con", clip: 0, baiViet: 4 },
-  { id: 5, ten: "Thực trạng & phân tích", khoi: "MỤC TIÊU 5", nguoiDoc: "con", clip: 0, baiViet: 4 },
-  { id: 6, ten: "Bằng chứng & uy tín", khoi: "MỤC TIÊU 6", nguoiDoc: "con", clip: 0, baiViet: 2 },
+  { id: 1, ten: "Nhận diện bản thân", khoi: "MỤC TIÊU 1", nguoiDoc: "con", clip: 14, baiViet: 9 },
+  { id: 2, ten: "Giải mã bố mẹ", khoi: "MỤC TIÊU 2", nguoiDoc: "con", clip: 0, baiViet: 3 },
+  { id: 3, ten: "Dẫn tới test", khoi: "MỤC TIÊU 3", nguoiDoc: "con", clip: 0, baiViet: 2 },
+  { id: 4, ten: "Đào tạo thị trường", khoi: "MỤC TIÊU 4", nguoiDoc: "con", clip: 0, baiViet: 3 },
+  { id: 5, ten: "Thực trạng & phân tích", khoi: "MỤC TIÊU 5", nguoiDoc: "con", clip: 0, baiViet: 3 },
+  { id: 6, ten: "Bằng chứng & uy tín", khoi: "MỤC TIÊU 6", nguoiDoc: "con", clip: 0, baiViet: 1 },
   { id: 7, ten: "Mời mua", khoi: "MỤC TIÊU 7", nguoiDoc: "con", clip: 0, baiViet: 0 },
 ];
 
@@ -144,8 +152,10 @@ export const TUYEN = [
 //     Đây mới là chỗ mục tiêu tuần có tiếng nói.
 //
 // Số dưới đây là cộng/trừ số bài của từng tuyến so với tỷ trọng mặc định.
-// Tổng mỗi dòng bằng 0 nên vẫn ra đúng 35 bài. Tuyến nào bị trừ về 0 thì sàn là 1.
-// Để trống = chạy tỷ trọng mặc định.
+// Tổng mỗi dòng bằng 0 nên vẫn ra đúng tổng Bài viết/tuần (21, từ 27/8 — Clip không
+// còn nằm trong tính toán này). Sàn của từng tuyến là 0 (đổi từ sàn 1 ngày 27/8):
+// tuyến "Mời mua" phải được phép về hẳn 0 ngoài tuần bán hàng, xem tinhTyTrongBaiViet
+// trong ke-hoach.mjs. Để trống = chạy tỷ trọng mặc định.
 export const MUC_TIEU_TUAN = {
   "Tăng tiếp cận": {
     "Nhận diện bản thân": +3, "Thực trạng & phân tích": +1,
@@ -163,7 +173,148 @@ export const MUC_TIEU_TUAN = {
     "Mời mua": +4, "Bằng chứng & uy tín": +2, "Dẫn tới test": +2,
     "Nhận diện bản thân": -4, "Đào tạo thị trường": -2, "Thực trạng & phân tích": -2,
   },
-};// ==================== NGUỒN CHẤT LIỆU CHO TỪNG TUYẾN ====================
+};
+
+// ==================== ĐỢT THÁNG 9/2026 — kế hoạch 30 ngày, chốt 27/8/2026 ====================
+// Xem claude/ke-hoach-30-ngay-tofu-mofu-bofu-thang-9.md trong project để biết đầy đủ lý do.
+//
+// Khi tuần đang lên kế hoạch (Chủ nhật → Thứ Bảy) rơi đúng vào một đợt dưới đây,
+// ke-hoach.mjs lấy THẲNG bảng "baiViet" của đợt đó để phân bổ 21 Bài viết/tuần,
+// KHÔNG suy ra từ MUC_TIEU_TUAN nữa — vì đợt 1 và 2 cùng chọn "Tăng tiếp cận" nhưng
+// khối lượng khác nhau (ramp giảm dần ToFu, tăng dần MoFu/BoFu qua từng tuần), thứ
+// mà cơ chế MUC_TIEU_TUAN (delta cố định theo 1 trong 4 lựa chọn) không diễn tả được.
+// Mỗi bảng baiViet CỘNG LẠI ĐÚNG 21 — nếu sửa số thì phải giữ tổng này.
+//
+// Hết đợt 4 (qua 3/10/2026) thì bảng này không còn khớp tuần nào — hệ thống tự rơi
+// về tính theo MUC_TIEU_TUAN như cũ (xem tinhTyTrongBaiViet trong ke-hoach.mjs),
+// không cần xoá tay ở đây.
+export const DOT_THANG_9 = [
+  {
+    dot: 1, tuBatDau: "2026-09-06", denHet: "2026-09-12", mucTieuTuanDuKien: "Tăng tiếp cận",
+    baiViet: {
+      "Nhận diện bản thân": 9, "Đào tạo thị trường": 3, "Thực trạng & phân tích": 3,
+      "Giải mã bố mẹ": 3, "Bằng chứng & uy tín": 1, "Dẫn tới test": 2, "Mời mua": 0,
+    },
+  },
+  {
+    dot: 2, tuBatDau: "2026-09-13", denHet: "2026-09-19", mucTieuTuanDuKien: "Tăng tiếp cận",
+    baiViet: {
+      "Nhận diện bản thân": 6, "Đào tạo thị trường": 2, "Thực trạng & phân tích": 3,
+      "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 2, "Dẫn tới test": 4, "Mời mua": 0,
+    },
+  },
+  {
+    dot: 3, tuBatDau: "2026-09-20", denHet: "2026-09-26", mucTieuTuanDuKien: "Tăng làm test",
+    baiViet: {
+      "Nhận diện bản thân": 4, "Đào tạo thị trường": 2, "Thực trạng & phân tích": 2,
+      "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 3, "Dẫn tới test": 6, "Mời mua": 0,
+    },
+  },
+  {
+    dot: 4, tuBatDau: "2026-09-27", denHet: "2026-10-03", mucTieuTuanDuKien: "Bán hàng",
+    baiViet: {
+      "Nhận diện bản thân": 3, "Đào tạo thị trường": 1, "Thực trạng & phân tích": 1,
+      "Giải mã bố mẹ": 4, "Bằng chứng & uy tín": 3, "Dẫn tới test": 6, "Mời mua": 3,
+    },
+  },
+];
+
+export function timDotThang9(ngayIso) {
+  return DOT_THANG_9.find((d) => ngayIso >= d.tuBatDau && ngayIso <= d.denHet) || null;
+}
+
+// Clip CHỈ còn ở tuyến 1·Nhận diện bản thân, cố định 14/tuần suốt cả 4 đợt — không
+// đổi theo Mục tiêu tuần hay theo đợt. Chốt 27/8/2026.
+export const CLIP_TUYEN1_MOI_TUAN = 14;
+
+// ==================== KHUNG BÀI VIẾT DÀI — tuyến "không bán" (1, 2, 4, 6) ====================
+// Chốt 27/8/2026. Ưu tiên 60%, phụ 40% — tính theo tổng số bài trong đợt, không ép
+// từng bài. chonKhungBaiDai() trong ke-hoach.mjs xoay theo tỷ lệ này bằng bộ đếm mỗi
+// tuyến (giống cách demGocNhin đang xoay 8 góc nhìn), KHÔNG để mỗi bài tự chọn ngẫu
+// nhiên — một bài do một lệnh Gemini độc lập viết, không có ký ức về các bài khác
+// trong tuần, nên "cứ 60/40 mà chọn" ở tầng prompt sẽ trôi dần, không hội tụ về
+// đúng tỷ lệ (cùng bài học đã sửa ở LỖI A-23 với góc nhìn).
+export const KHUNG_BAI_DAI = {
+  "Nhận diện bản thân": { uuTien: "4MAT", phu: "Myth vs Fact" },
+  "Giải mã bố mẹ": { uuTien: "Problem – Cause – Solution", phu: "Myth vs Fact" },
+  "Đào tạo thị trường": { uuTien: "4MAT", phu: "Before – After – Process" },
+  "Bằng chứng & uy tín": { uuTien: "Before – After – Process", phu: "Myth vs Fact" },
+};
+export const TY_LE_KHUNG_UU_TIEN = 0.6;
+
+// Mô tả từng khung — dùng để ghép câu hướng dẫn trong prompt viết caption.
+export const MO_TA_KHUNG = {
+  "4MAT": "Why (tại sao cần quan tâm?) → What (bản chất là gì?) → How (cách làm từng bước?) → What If (nếu áp dụng thì kết quả ra sao?)",
+  "Myth vs Fact": "Lầm tưởng phổ biến → tại sao sai → sự thật + hướng đúng",
+  "Problem – Cause – Solution": "Triệu chứng → nguyên nhân gốc rễ → giải pháp",
+  "Before – After – Process": "Hiện trạng cũ → kết quả mới → quy trình đã làm để đạt được",
+  BAB: "Before (hiện trạng) → After (kết quả mong muốn) → Bridge (cách bắc cầu — dừng nhẹ ở Bridge, chưa thúc mạnh)",
+  QUEST: "Qualify → Understand → Educate → Stimulate → Transition",
+  AIDA: "Attention → Interest → Desire → Action",
+  PASTOR: "Problem → Amplify → Story → Transformation → Offer → Response",
+  FAB: "Features → Advantages → Benefits",
+  PAS: "Problem → Agitate → Solve",
+  ACCA: "Awareness → Comprehension → Conviction → Action",
+};
+
+// Tuyến "Dẫn tới test" đổi khung theo đợt (mục 5.3 kế hoạch) — càng về sau càng thúc
+// hành động. Đợt 2 và 3 cùng dùng QUEST nhưng đợt 2 CHỈ dừng ở bước Educate (chưa
+// Stimulate/Transition) — đây là chỉ dẫn cho người viết, không phải đổi khung.
+export const KHUNG_DAN_TOI_TEST_THEO_DOT = {
+  1: { khung: "BAB", ghiChu: "dừng nhẹ ở Bridge — vai trò phụ, đợt đầu chưa thúc test" },
+  2: { khung: "QUEST", ghiChu: "chỉ dừng ở bước Educate — đào tạo nhận thức, CHƯA sang Stimulate/Transition" },
+  3: { khung: "QUEST", ghiChu: "đi đủ cả 5 bước — đợt đỉnh, đẩy tới hành động làm test" },
+  4: { khung: "AIDA", ghiChu: "đi đủ cả 4 bước — chạy song song tuyến Mời mua, cần mạnh nhất" },
+};
+// Không rơi vào đợt nào (ngoài khung tháng 9) thì dùng mặc định này.
+export const KHUNG_DAN_TOI_TEST_MAC_DINH = { khung: "QUEST", ghiChu: "dừng ở Educate — mặc định an toàn ngoài khung 4 đợt tháng 9" };
+
+// Tuyến "Mời mua" — CHỈ chạy ở đợt 4, đúng 3 bài, MỖI KHUNG ĐÚNG 1 BÀI, xoay theo
+// đúng thứ tự này trong tuần (bài đầu tuần = PASTOR, giữa tuần = FAB, cuối tuần = PAS).
+export const KHUNG_MOI_MUA_DOT_4 = ["PASTOR", "FAB", "PAS"];
+
+// ==================== RANH GIỚI "NỘI DUNG NGƯỢC" (chỉnh sửa 27/8/2026) ====================
+// Làm rõ thêm ranh giới cứng gốc 18/8 ("không có con số xấu") — KHÔNG thay thế.
+// Áp dụng cho TOÀN BỘ nội dung hệ thống, không riêng Clip. Đã ghi vào Notion trang
+// "🎯 CHỐT PHƯƠNG ÁN NỘI DUNG — 18/8/2026" (mục bổ sung cuối trang) và
+// claude/ke-hoach-30-ngay-tofu-mofu-bofu-thang-9.md mục 2 + mục 10.
+export const RANH_GIOI_NOI_DUNG_NGUOC = `Chỉ số/con số không bao giờ là xấu — nguyên tắc gốc giữ nguyên. Nhưng người mang chỉ số đó, trong đời sống thật, có thể có phản ứng, nỗi sợ, hoặc điều không phù hợp thật sự — được phép nói thẳng, miễn giữ đủ 3 điều:
+1. Gắn với hành vi/năng lượng đang chạy ở chế độ nào (NGƯỢC/QUÁ), không gắn nhãn cố định lên con người.
+2. Không đạo đức hoá (không nói "xấu", "sai", "kém cỏi" — chỉ mô tả một chế độ năng lượng đang chạy).
+3. Luôn có đường mở — chỉ ra chế độ này có thể chuyển về CHUẨN, không đóng khung là số phận cố định.`;
+
+// ==================== CẤU TRÚC CLIP MỚI — Reels 3 trang, 3 giây/trang (chốt 27/8/2026) ====================
+// CẢNH BÁO QUAN TRỌNG: đây là CẤU HÌNH cho mô hình mới, KHÔNG PHẢI xác nhận rằng bộ
+// dựng video đã theo mô hình này. scripts/lib/media.mjs (hàm dungClip) tại thời điểm
+// 27/8/2026 VẪN dựng clip theo mô hình cũ: 1 khung hình liên tục 15–20 giây (xem
+// CLIP_GIAY_MIN/CLIP_GIAY_MAX), không phải 3 trang tách rời 3 giây/trang. Cần một
+// phiên làm việc riêng để viết lại dungClip() theo đúng mô hình dưới đây trước khi
+// video thật chạy đúng 9 giây/3 trang. Cho tới lúc đó, các hằng số này chỉ có tác
+// dụng ở phần NỘI DUNG (hook, khung trang 2, CTA trang 3) — vẫn áp dụng được ngay vì
+// đó là việc của lời viết, không phải việc của ffmpeg.
+export const SO_SLIDE_CLIP = 3;
+export const GIAY_MOI_SLIDE_CLIP = 3;
+export const AN_GIONG_DOC_CLIP = true; // bỏ hoàn toàn giọng đọc cho Clip — không còn "voice-over" nào nữa
+
+// Quy cách trang 2 (nội dung), khung thiết kế 1080×1920.
+export const CLIP_TRANG2_QUY_CACH = {
+  soDongToiThieu: 10, soDongToiDa: 14,
+  coChuToiThieuPt: 24, coChuToiDaPt: 28,
+  safeZoneTyLe: 0.175, // 15–20%, lấy giữa
+};
+
+// Công thức hook trang 1 (chốt 27/8): [Số đếm cụ thể] + [Chủ đề nhạy cảm/cá nhân hoá]
+// của [nhóm phân loại quen thuộc]. Ví dụ: "9 TẬT XẤU của các con số thần số học".
+export const HOOK_CLIP_CONG_THUC = "[Số đếm cụ thể] + [Chủ đề nhạy cảm/cá nhân hoá] của [nhóm phân loại quen thuộc]";
+
+// CTA trang 3 theo từng trường hợp — KHÔNG BAO GIỜ mời test/mua ở Clip.
+export const CTA_CLIP_THEO_TRUONG_HOP = {
+  don: "2 tầng: mời Follow trang (luôn có) + \"liên hệ Admin đặt lịch luận bài\" (định kỳ, không phải mọi clip)",
+  giuaChuoi: "mời theo dõi phần tiếp theo",
+  cuoiChuoi: "như clip đơn",
+};
+
+// ==================== NGUỒN CHẤT LIỆU CHO TỪNG TUYẾN ====================
 // Kho chủ đề chỉ có ~62 góc nhìn marketing, mà một tuần ngốn 35 bài × 2 chất liệu.
 // Chạy 2 tuần là lặp lại toàn bộ. Kho thần số học (tshMaster + tshDuPhong, xem DS
 // phía trên) gánh phần lớn tuyến nói về con người — agent viết lại theo văn phong
@@ -267,9 +418,15 @@ export const SO_VONG_VIET_LAI_TOI_DA = 3;
 export const NGUONG_MAU_TOI_THIEU = 5;        // dưới 5 bài thì không điều chỉnh tỷ trọng
 export const BIEN_DO_DIEU_CHINH = 0.3;        // ±30% mỗi tuần
 export const KHUNG_DO_NGAY = 30;              // khung quyết định kaizen
+// CLIP_GIAY_MIN/MAX thuộc mô hình Clip CŨ (1 khung liên tục) — xem cảnh báo ở khối
+// "CẤU TRÚC CLIP MỚI" phía trên. Giữ nguyên cho tới khi media.mjs viết lại, để
+// không phá luồng dựng video đang chạy thật.
 export const CLIP_GIAY_MIN = 15;
 export const CLIP_GIAY_MAX = 20;
-export const VOICEOVER_CLIP_MOI_TUAN = 2;
+// Chốt 27/8/2026: bỏ hoàn toàn giọng đọc trên Clip ("chỉ làm clip text và nhạc
+// thôi") — hạ về 0 thay vì xoá hẳn hằng số, để không phải sửa lại chỗ đọc biến này
+// ở scripts/noi-dung.mjs (soGiong sẽ luôn ra 0, không chọn giọng đọc cho bài nào).
+export const VOICEOVER_CLIP_MOI_TUAN = 0;
 export const SO_LAN_BO_TOI_DA = 3;            // chủ đề bị bỏ 3 lần thì ngừng đề xuất
 
 export const LINK_QUIZ = optionalEnv("LINK_QUIZ", "https://landing-page-psi-two-92.vercel.app/quiz");

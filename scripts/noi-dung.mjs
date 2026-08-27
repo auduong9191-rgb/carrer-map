@@ -14,6 +14,7 @@
 import {
   DS, C, TT, TUYEN, MUC_TIEU_TUAN, NGAN_SACH_TOKEN, VOICEOVER_CLIP_MOI_TUAN, DRY_RUN,
   nowVietnam, isoDateVietnam, congNgay, optionalEnv,
+  MO_TA_KHUNG, RANH_GIOI_NOI_DUNG_NGUOC,
 } from "./lib/cau-hinh.mjs";
 import {
   docTatCa, capNhatTrang, chuyenTrang, propText, propSelect, propNumber,
@@ -313,11 +314,28 @@ async function vietMotBai(bai, ch = {}) {
   return true;
 }
 
+// [khung:XXX] được ke-hoach.mjs nhét vào cột "Căn cứ" (xem dungCanCu) — đọc lại ở
+// đây để ép đúng cấu trúc khi viết, thay vì để model tự quyết cấu trúc bài dài.
+function khungTuCanCu(canCu) {
+  return String(canCu || "").match(/\[khung:([^\]]+)\]/)?.[1] || "";
+}
+
 function promptCaption(bai, vanPhong, laClip, ch = {}) {
+  const khung = khungTuCanCu(bai.canCu);
+  const khoiKhung = khung && MO_TA_KHUNG[khung]
+    ? `\n=== KHUNG VIẾT BẮT BUỘC CHO BÀI NÀY: ${khung} ===\nViết theo đúng trình tự: ${MO_TA_KHUNG[khung]}.\nKhông trộn khung khác, không tự đổi sang cấu trúc quen thuộc hơn.\n`
+    : "";
+  // "Nội dung ngược" chỉ áp dụng cho Clip tuyến 1 (chốt 27/8/2026) — xem writing-style.md
+  // khối MỤC TIÊU 1. Ranh giới bổ sung này áp dụng chung cho cả hệ thống, nhưng chỉ
+  // CẦN nhắc rõ ở đây vì đây là tuyến duy nhất chủ động khai thác "điều không phù hợp".
+  const khoiNguoc = laClip && bai.tuyen === "Nhận diện bản thân"
+    ? `\n=== NỘI DUNG NGƯỢC — RANH GIỚI BẮT BUỘC (chốt 27/8/2026) ===\n${RANH_GIOI_NOI_DUNG_NGUOC}\n`
+    : "";
   return `Bạn viết caption cho một bài đăng Facebook của Tiara Edu. Viết ĐÚNG văn phong dưới đây, không viết theo giọng AI/copywriter thông thường.
 
 === VĂN PHONG & CẤU TRÚC BẮT BUỘC ===
 ${vanPhong}
+${khoiKhung}${khoiNguoc}
 
 === BÀI NÀY ===
 Tiêu đề đã duyệt: ${bai.tieuDe}
@@ -416,13 +434,16 @@ CHẶN nếu bài vi phạm bất kỳ điều nào:
 5. Sai bộ xưng hô: bài cho CON phải xưng "cô" gọi "con"; bài cho MẸ phải xưng "mình" gọi "bạn"/"mẹ". (Mục tiêu 1,2,3,4 là cho con. Mục tiêu 5,6 là cho mẹ.)
 6. Nhắc thẳng tên thuật ngữ NLP hoặc tên học thuật của nguyên lý tâm lý trong bài.
 7. Caption cụt giữa chừng, thiếu đầu thiếu đuôi, hoặc còn lẫn cú pháp JSON.
+8. Dùng ngôn ngữ tuyệt đối hoá vô căn cứ về tương lai nghề nghiệp/con người của người đọc — ví dụ "chắc chắn sẽ...", "100% phù hợp...", "không bao giờ sai", "chắc chắn thành công". KHÔNG áp dụng cho các phát biểu chắc chắn về sự kiện/số liệu đã có nguồn — chỉ chặn khi khẳng định tuyệt đối về tương lai hoặc bản chất con người.
 
-KHÔNG chặn vì: độ dài lệch chuẩn, dùng emoji trong caption, cách chấm câu, hay khác biệt phong cách. Chỉ chặn đúng 7 điều trên.
+KHÔNG chặn vì: độ dài lệch chuẩn, dùng emoji trong caption, cách chấm câu, hay khác biệt phong cách. Chỉ chặn đúng 8 điều trên.
+
+Ngoài việc chặn, chấm thêm — KHÔNG DÙNG để chặn, chỉ để cảnh báo nhẹ — theo đúng 3 tiêu chí trong bộ 4C của writing-style.md (Clear, Concise, Compelling; Credible đã gộp vào điều 8 ở trên): nếu bài yếu rõ rệt ở tiêu chí nào trong 3 tiêu chí đó, ghi ngắn gọn lý do vào "canhBao4C"; nếu bài ổn ở cả 3 thì để chuỗi rỗng. Đừng bịa lỗi để có cái ghi — phần lớn bài nên có "canhBao4C" rỗng.
 
 ${ds}
 
 Trả về ĐÚNG một object JSON:
-{"ketQua":[{"bai":1,"dat":true,"viPham":""},{"bai":2,"dat":false,"viPham":"nêu ngắn gọn điều số mấy và vì sao"}]}`;
+{"ketQua":[{"bai":1,"dat":true,"viPham":"","canhBao4C":""},{"bai":2,"dat":false,"viPham":"nêu ngắn gọn điều số mấy và vì sao","canhBao4C":""}]}`;
 
   const kq = await hoiGemini(prompt, {
     nhan: "Kiểm ranh giới cứng",
@@ -439,7 +460,16 @@ Trả về ĐÚNG một object JSON:
   }
   for (const r of kq.duLieu.ketQua || []) {
     const b = lo[(r.bai || 0) - 1];
-    if (b && r.dat === false) b.viPham = r.viPham || "không nêu lý do";
+    if (!b) continue;
+    if (r.dat === false) b.viPham = r.viPham || "không nêu lý do";
+    // 4C (Clear/Concise/Compelling) — không chặn, chỉ báo nhẹ để Âu Dương biết
+    // khi đọc tổng kết cảnh báo, không phải chờ đọc từng bài mới thấy.
+    if (r.canhBao4C) {
+      ghiCanhBao({
+        muc: "nhe", nguon: "Nội dung", viec: "4C: bài có thể yếu",
+        chiTiet: `${b.ngayDang} ${b.gioDang} "${b.tieuDe.slice(0, 40)}": ${r.canhBao4C}`,
+      });
+    }
   }
 }
 

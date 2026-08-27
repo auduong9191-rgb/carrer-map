@@ -1,10 +1,12 @@
-# Văn phong & cấu trúc nội dung Tiara Edu — bản viết cho con (18/8/2026, cập nhật 25/8/2026)
+# Văn phong & cấu trúc nội dung Tiara Edu — bản viết cho con (18/8/2026, cập nhật 27/8/2026)
 
 > **Thay thế hoàn toàn bản 15/8.** Bản cũ viết cho người mẹ đọc; bản này viết cho **học sinh 15–18** đọc, vì khách hàng trung tâm đã đổi. Căn cứ: `claude/ban-goc-25-8-thi-truong-tep-offer-kien-truc.md` trong project (thay cho `thiet-ke-tuyen-noi-dung-moi.md` đã xoá).
 >
 > **Cập nhật 25/8:** sản phẩm đổi tên thành **La Bàn Chọn Ngành Nghề**, kiến trúc đổi từ 3 tầng sang 4 lớp, bỏ neo giá, thêm hoàn tiền 7 ngày, tệp lõi thu hẹp còn lớp 10–11 và bán quanh năm (không bám mùa tuyển sinh). Xem KHỐI MỤC TIÊU 4 và 7 đã viết lại.
 >
 > **Cập nhật 25/8 (lần 2):** bỏ hẳn tuyến viết cho mẹ. Toàn bộ 7 mục tiêu giờ chỉ nói với **một tệp đọc duy nhất là con**, khớp đúng tên trang "Cùng con định hướng". MỤC TIÊU 5 và 6 đã viết lại theo trục con; bộ xưng hô "mình – bạn/mẹ" đã bỏ khỏi Khối chung.
+>
+> **Cập nhật 27/8 (kế hoạch 30 ngày tháng 9):** MỤC TIÊU 1 viết lại toàn bộ phần "Cách viết" theo cấu trúc Clip mới (Reels 3 trang, "nội dung ngược") — xem khối đó. Ranh giới cứng #8 ở Khối chung được làm rõ thêm bằng một nguyên tắc bổ sung, không thay thế. Xem `claude/ke-hoach-30-ngay-tofu-mofu-bofu-thang-9.md` trong project.
 >
 > **CÁCH DÙNG FILE NÀY — quan trọng:** file được chia thành các **khối có nhãn**. Một bài KHÔNG BAO GIỜ nhận cả file. Mỗi bài chỉ nhận: `[KHỐI CHUNG]` + đúng `[KHỐI MỤC TIÊU]` của nó + đúng `[KHỐI GÓC NHÌN]` của nó. Nạp cả file là quay lại đúng cái bệnh bản cũ mắc phải: giao 14 mục tiêu cho một bài rồi bài không biết mình sinh ra để làm gì.
 
@@ -70,6 +72,8 @@ Hệ quả bắt buộc khi viết:
 
 Đây vừa là sự trung thực về giới hạn của công cụ, vừa là cách bảo vệ người đọc 15 tuổi khỏi việc nhận một câu mô tả tiêu cực về mình như một sự thật đã đóng đinh.
 
+**Bổ sung 27/8/2026 — ranh giới cho nội dung "điều không phù hợp":** làm rõ thêm ranh giới trên (KHÔNG thay thế). Được phép nói thẳng về phản ứng/nỗi sợ/điều không phù hợp thật của người mang một chỉ số, miễn giữ đủ 3 điều: (1) gắn với hành vi/năng lượng đang chạy chế độ nào — NGƯỢC/QUÁ, không gắn nhãn cố định lên người; (2) không đạo đức hoá; (3) luôn có đường mở (chế độ này có thể chuyển về CHUẨN). Nguyên văn đầy đủ nằm ở `RANH_GIOI_NOI_DUNG_NGUOC` trong `scripts/lib/cau-hinh.mjs` — bài nào cần dùng khung này (hiện chỉ có Clip tuyến 1) sẽ tự động nhận đúng nguyên văn đó qua prompt, không chép tay lại ở đây để tránh hai nguồn sự thật đá nhau.
+
 ## Quy tắc số liệu
 
 Chỉ được trích hai loại số:
@@ -88,6 +92,24 @@ Chỉ được trích hai loại số:
 - Thẳng thắn, đào sâu, bóc tách. **Không phải giọng động viên/kéo tinh thần.** Đây là khác biệt có chủ đích so với ngôn ngữ mềm mại "đồng hành, thấu hiểu, yêu thương" mà nhiều đơn vị giáo dục dùng — không phải điểm yếu cần che.
 - Được dùng thành ngữ/tục ngữ khi hợp cảnh.
 - **Trong caption**: dùng emoji thoải mái. **Trên thẻ chữ của Clip**: tuyệt đối không emoji (font vẽ ra ô vuông trống).
+
+## Hook — lọc qua 4U trước khi chốt câu mở đầu
+
+*(Thêm 27/8/2026, theo yêu cầu Âu Dương.)* Áp dụng cho mọi bài, mọi mục tiêu — hook là dòng Facebook hiện ra trước khi bấm "xem thêm", quyết định người đọc có đọc tiếp không.
+
+- **Urgent (khẩn cấp):** KHÔNG phải cấp bách giả kiểu đếm ngược/khan hiếm/mùa vụ — hai điều đó đã bị cấm ở nơi khác trong file này (xem Mục tiêu 7 và mục "Người đọc"). "Khẩn cấp" ở đây là **cấp bách cảm xúc trong hiện tại**: hook phải chạm đúng cảm giác con đang có NGAY LÚC NÀY (đang bực vì bị so sánh, đang học mãi không vào, đang không dám nói thật) — không phải tạo deadline giả.
+- **Unique (độc nhất):** góc nhìn không thấy ở nơi khác. Dùng đúng 8 góc nhìn + ngách "giải mã bố mẹ" — không viết hook chung chung mà trang nào cũng viết được.
+- **Useful (hữu ích):** người đọc phải thấy ngay lợi ích cụ thể nếu đọc tiếp — hook phải ngầm trả lời "đọc xong mình được gì", không chỉ hứa mơ hồ.
+- **Ultra-specific (cực kỳ cụ thể):** số cụ thể, nhóm cụ thể, tình huống cụ thể — không nói chung cho "tất cả mọi người". Ví dụ đã đúng chuẩn (Mục tiêu 1): *"Sinh ngày 4, 13, 22, 31 — nhóm học kiểu này thường bị hiểu lầm là lười."*
+
+## 4C — bộ lọc trước khi chốt caption
+
+*(Thêm 27/8/2026, theo yêu cầu Âu Dương.)* Trước khi trả kết quả cuối cùng, tự kiểm caption theo 4 tiêu chí:
+
+- **Clear (Rõ ràng):** Bài có đúng 1 thông điệp chính không? Thuật ngữ chuyên môn có được giải thích ngay không? Đọc 1 lần đã hiểu, không phải đọc lại?
+- **Concise (Súc tích):** Đúng khung độ dài theo định dạng chưa? Có đoạn nào lặp ý không? Câu nào bỏ được mà không mất nghĩa thì bỏ.
+- **Compelling (Thuyết phục):** Hook có tạo tò mò thật không (xem mục Hook — 4U ở trên)? Có chạm đúng nỗi đau/mong muốn thật của con không? CTA có rõ đúng 1 hành động không?
+- **Credible (Đáng tin cậy):** Số liệu có đúng nguồn đã cấp không (xem "Quy tắc số liệu")? Có câu nào tuyệt đối hoá vô căn cứ không ("chắc chắn sẽ...", "100% phù hợp...", "không bao giờ sai") — nếu có, đổi sang "thường", "có xu hướng".
 
 ## Nền phân tích — dùng nguyên lý, KHÔNG gọi tên
 
@@ -127,17 +149,30 @@ Chỉ áp dụng cho bài dài (Bài viết), không áp dụng cho Clip:
 <!-- KHỐI MỤC TIÊU 1 -->
 # MỤC TIÊU 1 — NHẬN DIỆN BẢN THÂN (Clip thần số học)
 
-**Việc duy nhất của bài:** làm người xem thấy *"đúng mình quá"* rồi để lại bình luận.
+**Việc duy nhất của bài:** làm người xem thấy *"đúng mình quá"* rồi để lại bình luận. Đây là tuyến DUY NHẤT còn Clip (chốt 27/8/2026) — cố định 14 Clip/tuần, không đổi theo đợt.
 
 **Người đọc:** con.
 
-## Cách viết
+## Cách viết — Reels 3 trang (chốt 27/8/2026)
 
-Thẻ chữ gồm: 1 tiêu đề gọi thẳng nhóm/con số → 3 ý nhận diện → 1 câu chốt ngắn.
+> **Lưu ý kỹ thuật:** bộ dựng video (`scripts/lib/media.mjs`) tại thời điểm 27/8/2026 CHƯA được viết lại theo đúng mô hình 3 trang tách rời × 3 giây dưới đây — vẫn đang dựng 1 khung hình liên tục 15–20 giây. Cấu trúc NỘI DUNG (hook, khung trang 2, CTA trang 3) áp dụng được ngay vì là việc của lời viết; riêng nhịp giây/trang thật trên video chỉ có tác dụng sau khi `dungClip()` được viết lại trong một phiên riêng.
+
+**Trang 1 — Hook.** Công thức bắt buộc: **[Số đếm cụ thể] + [Chủ đề nhạy cảm/cá nhân hoá] của [nhóm phân loại quen thuộc]**. Ví dụ: *"9 TẬT XẤU của các con số thần số học"*, *"Sinh ngày 4, 13, 22, 31 — nhóm học kiểu này thường bị hiểu lầm là lười."*
+
+**Trang 2 — Nội dung ngược.** Toàn bộ nội dung Clip từ 27/8/2026 viết theo hướng NGƯỢC: nỗi sợ, điều ghét, điều không làm được/không giỏi/không nên làm — thay vì thế mạnh/năng lượng chuẩn như trước. Bắt buộc áp dụng đúng ranh giới bổ sung ở Khối chung (mục "Bổ sung 27/8/2026") khi viết phần này: mô tả như một **chế độ năng lượng đang chạy** (NGƯỢC), không phải một khiếm khuyết cố định của con người.
+- Không viết: *"Số 4 dễ cứng nhắc, khó thích nghi"* (đọc như điểm yếu vĩnh viễn).
+- Viết: *"Khi năng lượng số 4 chạy NGƯỢC: nỗi sợ ngầm là mất kiểm soát, nên đôi khi bám cứng vào quy tắc dù biết không cần thiết"* — vẫn giữ cảm giác "nỗi sợ/điều ngược", nhưng khung là một chế độ có thể nhận diện và điều chỉnh.
+- Quy cách hiển thị: 10–14 dòng, cỡ chữ 24–28pt (khung 1080×1920), safe zone cách mép trên/dưới 15–20%.
+- Vẫn áp dụng ranh giới cứng chung: không đổ lỗi người đọc, không đạo đức hoá.
+
+**Trang 3 — CTA.** Không bao giờ mời test/mua ở Clip (khác hẳn CTA cũ bên dưới — CTA "mời làm test" giờ CHỈ áp dụng cho Bài viết tuyến này, không áp dụng cho Clip nữa):
+- Clip đơn (không chia phần): 2 tầng — mời Follow trang (luôn có) + "liên hệ Admin đặt lịch luận bài" (định kỳ).
+- Clip giữa một chuỗi nhiều phần: mời theo dõi phần tiếp theo.
+- Clip là phần cuối chuỗi: như Clip đơn.
 
 Ngôn ngữ **mô tả, không phán**. Luôn dùng "thường", "có xu hướng", "nhiều bạn…". Không bao giờ dùng "con sẽ", "con phải", "chắc chắn".
 
-Hook (dòng đầu, Facebook chỉ hiện ~10–12 từ): gọi tên nhóm ngay lập tức. Ví dụ: *"Sinh ngày 4, 13, 22, 31 — nhóm học kiểu này thường bị hiểu lầm là lười."*
+**Bài viết của tuyến này (mới tách 27/8, khác Clip):** dùng khung 4MAT (ưu tiên 60%) hoặc Myth vs Fact (phụ 40%) — xem `KHUNG_BAI_DAI` trong `cau-hinh.mjs`, prompt viết caption sẽ tự nêu rõ khung bắt buộc cho từng bài. CTA của Bài viết vẫn là mời làm test như bên dưới — chỉ Clip mới đổi sang Follow-only.
 
 ## Ranh giới riêng của tuyến này — nghiêm ngặt
 
@@ -145,7 +180,7 @@ Hook (dòng đầu, Facebook chỉ hiện ~10–12 từ): gọi tên nhóm ngay 
 - **Luôn neo vào chọn nghề / cách học / hiểu bản thân.** TUYỆT ĐỐI không làm nội dung thần số học chung chung: tình duyên, tiền bạc, vận hạn, hợp tuổi — dù loại đó hút hơn hẳn. Sai tệp là hỏng cả phễu.
 - Kết thúc luôn để ngỏ cho người đọc tự đối chiếu, không chốt hạ thay họ.
 
-## CTA
+## CTA (áp dụng cho Bài viết của tuyến này — Clip xem CTA trang 3 ở trên)
 
 Mời làm bài test định hướng, link ở bình luận đầu tiên. Ví dụ: *"Thấy đúng mình bao nhiêu phần? Bài test ở bình luận đầu cho con cả 4 chỉ số, không mất phí."*
 
@@ -163,6 +198,8 @@ Không cần trích nguồn số liệu (bài không có số liệu). Không c�
 # MỤC TIÊU 2 — GIẢI MÃ BỐ MẸ
 
 **Việc duy nhất của bài:** giúp con hiểu vì sao bố mẹ nói/làm như vậy, và đưa cho con **một câu cụ thể để mở lời**.
+
+**Khung viết (mới 27/8/2026):** Problem – Cause – Solution (ưu tiên 60%) hoặc Myth vs Fact (phụ 40%), xoay tự động theo `KHUNG_BAI_DAI` trong `cau-hinh.mjs` — khung bắt buộc cho từng bài nêu sẵn trong prompt. Cấu trúc "ba nhịp" bên dưới vẫn là khung nền của tuyến; khung viết chỉ định hình lại thứ tự trình bày ba nhịp đó.
 
 **Người đọc:** con.
 
@@ -204,6 +241,8 @@ Mời con thử nói câu ở Nhịp 3. Ví dụ: *"Thử nói câu này tối n
 
 **Việc duy nhất của bài:** mời con làm bài test VAKAD miễn phí.
 
+**Khung viết (mới 27/8/2026):** đổi theo đợt của kế hoạch tháng 9 — BAB (đợt 1, dừng nhẹ ở Bridge) → QUEST chỉ tới Educate (đợt 2) → QUEST đủ 5 bước (đợt 3) → AIDA đủ 4 bước (đợt 4). Khung bắt buộc cho từng bài được tự động nêu trong prompt viết caption — xem `KHUNG_DAN_TOI_TEST_THEO_DOT` trong `cau-hinh.mjs`, không cần chọn tay.
+
 **Người đọc:** con.
 
 ## Cách viết
@@ -233,6 +272,8 @@ Một CTA duy nhất, đặt ở câu cuối: **mời làm bài test, link ở b
 # MỤC TIÊU 4 — ĐÀO TẠO THỊ TRƯỜNG *(viết lại 25/8, theo bản gốc 4 lớp)*
 
 **Việc duy nhất của bài:** giải thích **một** lớp trong La Bàn Chọn Ngành Nghề và vì sao nó có mặt ở đó. Một bài một lớp, không gộp.
+
+**Khung viết (mới 27/8/2026):** 4MAT (ưu tiên 60%) hoặc Before – After – Process (phụ 40%), xoay tự động theo `KHUNG_BAI_DAI` trong `cau-hinh.mjs`.
 
 **Người đọc:** con. (Con là người sắp làm test, cần hiểu mình sắp nhận được gì — và nếu con hiểu, chính con là người giải thích lại khi xin bố mẹ.)
 
@@ -309,6 +350,8 @@ Mời tự đối chiếu, nhẹ. Không thúc.
 
 **Việc duy nhất của bài:** cho con thấy đằng sau Tiara Edu là chuyên môn thật và trải nghiệm thật.
 
+**Khung viết (mới 27/8/2026):** Before – After – Process (ưu tiên 60%) hoặc Myth vs Fact (phụ 40%), xoay tự động theo `KHUNG_BAI_DAI` trong `cau-hinh.mjs`. Đợt 3–4 có thể thêm ACCA làm phụ nếu cần (chưa code hoá, dùng khi Âu Dương yêu cầu riêng).
+
 **Người đọc: CON.**
 
 ## Cách viết
@@ -334,6 +377,8 @@ Nhẹ. Có thể không có CTA.
 # MỤC TIÊU 7 — MỜI MUA *(viết lại 25/8, theo bản gốc: bỏ neo giá, bỏ Career Map, thêm hoàn tiền)*
 
 **Việc duy nhất của bài:** mời mua **La Bàn Chọn Ngành Nghề** trọn bộ, 299.000đ.
+
+**Tần suất (chốt 27/8/2026):** tuyến này chỉ chạy ở đợt 4 (tuần bán hàng cuối kế hoạch tháng 9), đúng 3 bài, mỗi khung đúng 1 bài, xoay theo thứ tự PASTOR → FAB → PAS trong tuần. Ngoài đợt 4, tỷ trọng mặc định của tuyến này là 0 — không rải nhẹ quanh năm. Khung bắt buộc cho từng bài được tự động nêu trong prompt viết caption, xem `KHUNG_MOI_MUA_DOT_4` trong `cau-hinh.mjs`.
 
 **Người đọc: CON.** Con là người muốn, bố mẹ thường là người trả — nhưng bài chỉ nói bằng một giọng, nói với con, không viết riêng một đoạn hay một bài cho mẹ. Lý lẽ đưa ra phải đủ chắc để con đưa bố mẹ đọc cũng thuyết phục được.
 
